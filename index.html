@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shared Ledger</title>
+<style>
+:root{color-scheme:light dark;--bg:#faf9f6;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e2db;--acc:#1d6fd8;--ok:#1a7f4b;--bad:#c0392b;--warn:#b7791f;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--card:#20242a;--ink:#e8eaed;--mute:#9aa3ad;--line:#333a42;--acc:#6aa8ff;--ok:#4cc38a;--bad:#ff7b6b;--warn:#e0b04a}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:16px;margin:18px 0 8px}
+.mute{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.big{font-size:24px;font-weight:650;margin:2px 0}
+.pend{color:var(--mute);font-style:italic;font-size:13px;margin-top:6px;padding:6px 10px;border:1px dashed var(--line);border-radius:8px}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sm{padding:4px 10px;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.badge{font-size:12px;border:1px solid currentColor;border-radius:99px;padding:0 8px}
+.s-confirmed{color:var(--ok)}.s-pending{color:var(--warn);border-style:dashed}.s-disputed{color:var(--bad)}.s-cancelled{color:var(--mute);text-decoration:line-through}
+form.f{display:grid;gap:8px}form.f label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.err{color:var(--bad);margin:8px 0}.click{cursor:pointer}
+</style></head>
+<body><div id="app">Loading…</div>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, query, where, onSnapshot, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+// ===== PASTE YOUR FIREBASE CONFIG HERE (see SETUP.md, step 5) =====
+const firebaseConfig = { apiKey: 'AIzaSyA6ABF4_Atmt2_wL1fQjvpj3DFnPgTXZnk', authDomain: 'shared-ledger-49810.firebaseapp.com', projectId: 'shared-ledger-49810', appId: '1:562177655432:web:f5d03f5dc96b30deb3153d' };
+// ===================================================================
+
+const root = document.getElementById('app');
+const h = (t, a, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a || {})) { if (x === 'class') e.className = v; else if (x.startsWith('on')) e.addEventListener(x.slice(2), v); else if (v !== false && v != null) e.setAttribute(x, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
+let auth, db, me, ledgers = {}, entries = {}, subs = {}, names = {}, unsub = null;
+const ui = { open: null, filter: 'all', form: false, disputing: null, hits: [], err: '', note: '' };
+const fmt = n => (n / 10000).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const nm = id => id === me ? 'You' : (names[id] || 'Someone');
+const otherOf = l => l.members.find(x => x !== me);
+const balText = n => n === 0 ? 'Settled' : n > 0 ? 'owes you EGP ' + fmt(n) : 'you owe EGP ' + fmt(-n);
+const fail = e => { ui.err = 'Something went wrong: ' + ((e && e.message) || 'please try again.'); render(); };
+const today = () => new Date().toISOString().slice(0, 10);
+
+function bal(id) {
+  let net = 0, pend = 0, pc = 0;
+  for (const e of entries[id] || []) {
+    const s = e.payerId === me ? 1 : -1;
+    if (e.status === 'confirmed') net += s * e.amount; else if (e.status === 'pending') { pend += s * e.amount; pc++; }
+  }
+  return { net, pend, pc };
+}
+async function loadNames(ids) {
+  const need = ids.filter(i => i && i !== me && !names[i]);
+  for (const i of need) { try { const s = await getDoc(doc(db, 'users', i)); names[i] = (s.exists() && s.data().name) || 'Someone'; } catch (e) { names[i] = 'Someone'; } }
+  if (need.length) render();
+}
+function watch(id) {
+  if (subs[id]) return;
+  subs[id] = onSnapshot(collection(db, 'ledgers', id, 'entries'), s => { entries[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, fail);
+}
+
+// Persistent inputs, so live updates never wipe what someone is typing
+const find = h('input', { type: 'email', placeholder: 'Their Google email address' });
+const f = {
+  payer: h('select'), type: h('select', {}, ...['expense', 'loan', 'settlement'].map(v => h('option', { value: v }, v[0].toUpperCase() + v.slice(1)))),
+  amount: h('input', { type: 'number', step: '0.0001', min: '0', inputmode: 'decimal', placeholder: '0.0000' }),
+  date: h('input', { type: 'date' }), desc: h('input', { type: 'text', placeholder: 'What was it for?' })
+};
+const reason = h('input', { type: 'text', placeholder: 'Reason for the dispute' });
+
+async function runFind() {
+  const em = find.value.trim().toLowerCase(); ui.hits = []; ui.err = '';
+  if (!em) return render();
+  try {
+    const s = await getDocs(query(collection(db, 'users'), where('email', '==', em)));
+    ui.hits = s.docs.filter(d => d.id !== me).map(d => ({ id: d.id, name: d.data().name }));
+    ui.hits.forEach(p => { names[p.id] = p.name || 'Someone'; });
+    if (!ui.hits.length) ui.err = 'No one found with that email. They need to sign in to this page once first.';
+  } catch (e) { return fail(e); }
+  render();
+}
+async function startLedger(otherId) {
+  const members = [me, otherId].sort(), id = members.join('_');
+  try { if (!ledgers[id]) await setDoc(doc(db, 'ledgers', id), { members, createdAt: Date.now() }); ui.open = id; find.value = ''; ui.hits = []; ui.err = ''; render(); } catch (e) { fail(e); }
+}
+async function addEntry(l) {
+  const amt = Math.round(parseFloat(f.amount.value) * 10000);
+  if (!(amt > 0)) { ui.err = 'Enter an amount greater than zero.'; return render(); }
+  const now = Date.now();
+  try {
+    await addDoc(collection(db, 'ledgers', l.id, 'entries'), {
+      date: f.date.value || today(), payerId: f.payer.value, amount: amt, currency: 'EGP', type: f.type.value,
+      description: f.desc.value.trim(), createdBy: me, createdAt: now, status: 'pending', history: [{ by: me, action: 'created', at: now }]
+    });
+    f.amount.value = ''; f.desc.value = ''; ui.form = false; ui.err = ''; render();
+  } catch (e) { fail(e); }
+}
+async function act(l, e, status, action, extra) {
+  try {
+    await updateDoc(doc(db, 'ledgers', l.id, 'entries', e.id), { status, ...extra, history: arrayUnion({ by: me, action, at: Date.now() }) });
+    ui.disputing = null; reason.value = ''; ui.err = '';
+  } catch (x) { fail(x); }
+}
+
+function entryCard(l, e) {
+  const mine = e.createdBy === me, acts = [];
+  if (e.status === 'pending' && !mine) {
+    acts.push(h('button', { class: 'sm pri', onclick: () => act(l, e, 'confirmed', 'confirmed', { respondedBy: me, respondedAt: Date.now() }) }, 'Confirm'));
+    acts.push(h('button', { class: 'sm', onclick: () => { ui.disputing = e.id; render(); } }, 'Dispute'));
+  }
+  if (e.status === 'disputed' && mine) acts.push(h('button', { class: 'sm', onclick: () => act(l, e, 'pending', 'resubmitted', {}) }, 'Resubmit'));
+  if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm', onclick: () => act(l, e, 'cancelled', 'cancelled', {}) }, 'Cancel entry'));
+  return h('div', { class: 'card' },
+    h('div', { class: 'row' }, h('strong', {}, e.description || e.type[0].toUpperCase() + e.type.slice(1)), h('strong', {}, 'EGP ' + fmt(e.amount))),
+    h('div', { class: 'mute' }, e.date + ' · ' + e.type + ' · paid by ' + nm(e.payerId) + ' · recorded by ' + nm(e.createdBy)),
+    h('div', { style: 'margin-top:6px' }, h('span', { class: 'badge s-' + e.status }, e.status)),
+    e.status === 'disputed' && e.disputeReason ? h('div', { class: 'mute' }, 'Reason: ' + e.disputeReason) : null,
+    ui.disputing === e.id
+      ? h('div', { class: 'acts' }, reason, h('button', { class: 'sm pri', onclick: () => { const r = reason.value.trim(); if (!r) { ui.err = 'Please give a reason.'; return render(); } act(l, e, 'disputed', 'disputed', { respondedBy: me, respondedAt: Date.now(), disputeReason: r }); } }, 'Send'), h('button', { class: 'sm', onclick: () => { ui.disputing = null; render(); } }, 'Back'))
+      : (acts.length ? h('div', { class: 'acts' }, acts) : null));
+}
+
+function ledgerView(l) {
+  const oid = otherOf(l), b = bal(l.id);
+  const list = (entries[l.id] || []).filter(e => ui.filter === 'all' || e.status === ui.filter).sort((a, c) => (c.date || '').localeCompare(a.date || '') || c.createdAt - a.createdAt);
+  f.payer.replaceChildren(h('option', { value: me }, 'You paid'), h('option', { value: oid }, nm(oid) + ' paid'));
+  if (!f.date.value) f.date.value = today();
+  const form = h('form', { class: 'card f', onsubmit: ev => { ev.preventDefault(); addEntry(l); } },
+    h('label', {}, 'Who paid', f.payer), h('label', {}, 'Type', f.type), h('label', {}, 'Amount (EGP)', f.amount),
+    h('label', {}, 'Date', f.date), h('label', {}, 'Description', f.desc),
+    h('div', { class: 'acts' }, h('button', { class: 'pri', type: 'submit' }, 'Save entry'), h('button', { type: 'button', onclick: () => { ui.form = false; render(); } }, 'Close')));
+  return [
+    h('button', { class: 'sm', onclick: () => { ui.open = null; ui.filter = 'all'; render(); } }, '← All ledgers'),
+    h('h1', {}, nm(oid)),
+    h('div', { class: 'card' }, h('div', { class: 'mute' }, 'Net balance (confirmed entries)'), h('div', { class: 'big' }, balText(b.net)),
+      b.pc ? h('div', { class: 'pend' }, 'Pending, not yet counted: ' + (b.pend === 0 ? 'nets to zero' : balText(b.pend)) + ' (' + b.pc + ' ' + (b.pc === 1 ? 'entry' : 'entries') + ')') : null),
+    ui.err ? h('div', { class: 'err' }, ui.err) : null,
+    ui.form ? form : h('button', { class: 'pri', onclick: () => { ui.form = true; ui.err = ''; render(); } }, 'Add entry'),
+    h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelled'].map(s => h('button', { class: 'chip sm' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; render(); } }, s[0].toUpperCase() + s.slice(1)))),
+    list.length ? list.map(e => entryCard(l, e)) : h('div', { class: 'mute' }, entries[l.id] ? 'No entries here yet.' : 'Loading entries…')
+  ];
+}
+
+function home() {
+  const ls = Object.values(ledgers).sort((a, c) => nm(otherOf(a)).localeCompare(nm(otherOf(c))));
+  return [
+    h('div', { class: 'row' }, h('h1', {}, 'Shared Ledger'), h('button', { class: 'sm', onclick: () => signOut(auth) }, 'Sign out')),
+    h('div', { class: 'mute' }, 'One ledger per pair of people. Entries count once the other person confirms them.'),
+    ui.err ? h('div', { class: 'err' }, ui.err) : null,
+    h('h2', {}, 'Your ledgers'),
+    ls.length ? ls.map(l => { const b = bal(l.id); return h('div', { class: 'card click', onclick: () => { ui.open = l.id; ui.err = ''; render(); } },
+      h('div', { class: 'row' }, h('strong', {}, nm(otherOf(l))), b.pc ? h('span', { class: 'badge s-pending' }, b.pc + ' pending') : null), h('div', {}, balText(b.net))); })
+      : h('div', { class: 'mute' }, 'No ledgers yet. Find a person below to start one.'),
+    h('h2', {}, 'Start a ledger with someone'),
+    h('div', { class: 'acts' }, find, h('button', { class: 'pri', onclick: runFind }, 'Find')),
+    ui.hits.map(p => h('div', { class: 'card row click', onclick: () => startLedger(p.id) }, h('span', {}, p.name || 'Someone'), h('span', { class: 'mute' }, ledgers[[me, p.id].sort().join('_')] ? 'Open' : 'Start')))
+  ];
+}
+
+function render() {
+  const l = ui.open && ledgers[ui.open];
+  let body;
+  if (!auth) body = [h('div', { class: 'card' }, ui.note)];
+  else if (!me) body = [h('h1', {}, 'Shared Ledger'), h('div', { class: 'mute' }, 'Sign in to see your ledgers.'), ui.err ? h('div', { class: 'err' }, ui.err) : null,
+    h('p', {}, h('button', { class: 'pri', onclick: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail) }, 'Sign in with Google'))];
+  else body = l ? ledgerView(l) : home();
+  root.replaceChildren(...body.flat().filter(Boolean));
+}
+
+function start() {
+  if (firebaseConfig.apiKey === 'PASTE_HERE') { ui.note = 'Setup needed: paste your Firebase config into index.html (see SETUP.md).'; return render(); }
+  const app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
+  onAuthStateChanged(auth, async u => {
+    if (unsub) { unsub(); unsub = null; }
+    Object.values(subs).forEach(s => s()); subs = {}; ledgers = {}; entries = {}; ui.open = null;
+    if (!u) { me = null; return render(); }
+    me = u.uid; names[me] = u.displayName || 'You';
+    try { await setDoc(doc(db, 'users', me), { name: u.displayName || 'Someone', email: (u.email || '').toLowerCase() }, { merge: true }); } catch (e) {}
+    unsub = onSnapshot(query(collection(db, 'ledgers'), where('members', 'array-contains', me)), s => {
+      ledgers = {}; s.docs.forEach(d => { ledgers[d.id] = { id: d.id, ...d.data() }; watch(d.id); });
+      loadNames(Object.values(ledgers).flatMap(l => l.members)); render();
+    }, fail);
+    render();
+  });
+  render();
+}
+start();
+</script></body></html>
