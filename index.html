@@ -130,6 +130,9 @@ const listBox = h('div');
 function fillList() {
   const l = ledgers[ui.open]; if (!l) return;
   const mn = parseFloat(fl.min.value), mx = parseFloat(fl.max.value), q = fl.q.value.trim().toLowerCase();
+  const list = (entries[l.id] || []).filter(e => (ui.filter === 'all' || e.status === ui.filter) && (!fl.type.value || e.type === fl.type.value) && (!fl.payer.value || e.payerId === fl.payer.value)
+    && (!fl.from.value || e.date >= fl.from.value) && (!fl.to.value || e.date <= fl.to.value) && (isNaN(mn) || e.amount >= mn * 10000) && (isNaN(mx) || e.amount <= mx * 10000)
+    && (!q || ((e.description || '') + ' ' + (e.place || '')).toLowerCase().includes(q))).sort((a, c) => (c.date || '').localeCompare(a.date || '') || c.createdAt - a.createdAt);
   listBox.replaceChildren(...(list.length ? list.map(e => entryCard(l, e)) : [h('div', { class: 'mute' }, entries[l.id] ? 'No entries here yet.' : 'Loading entries…')]));
   translate(listBox);
 }
@@ -280,7 +283,6 @@ function entryCard(l, e) {
 
 function ledgerView(l) {
   const oid = otherOf(l), b = bal(l.id);
-  const list = (entries[l.id] || []).filter(e => ui.filter === 'all' || e.status === ui.filter).sort((a, c) => (c.date || '').localeCompare(a.date || '') || c.createdAt - a.createdAt);
   const pv = ui.payerSel || f.payer.value; ui.payerSel = null;
   f.payer.replaceChildren(h('option', { value: me }, 'You paid'), h('option', { value: oid }, nm(oid) + ' paid'));
   if ([...f.payer.options].some(o => o.value === pv)) f.payer.value = pv;
