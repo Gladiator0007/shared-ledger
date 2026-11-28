@@ -23,6 +23,31 @@ button.sm{padding:4px 10px;font-size:13px}
 form.f{display:grid;gap:8px}form.f label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .err{color:var(--bad);margin:8px 0}.click{cursor:pointer}
+
+:root{--acc:#4f46e5;--acc2:#7c3aed;--bg:#f4f5fb;--line:#e6e8f0;--sh:0 1px 2px rgba(16,24,40,.06),0 8px 20px rgba(16,24,40,.06);--r:16px}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--acc:#8b8cff;--acc2:#b18cff;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.35)}}
+body{background:var(--bg)}
+h1{font-size:24px;letter-spacing:-.01em}
+.card{border-radius:var(--r);box-shadow:var(--sh);border-color:var(--line);padding:14px 16px}
+.card.click{transition:transform .12s}.card.click:active{transform:scale(.99)}
+button{border-radius:12px;font-weight:600;padding:10px 16px;transition:opacity .15s,transform .1s}
+button:active{transform:scale(.97)}
+button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;box-shadow:0 4px 12px rgba(79,70,229,.3)}
+button.danger{color:var(--bad);border-color:currentColor;background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+button.sm{padding:6px 12px;font-size:13px;border-radius:10px}
+input,select{width:100%;box-sizing:border-box;border-radius:12px;padding:11px 12px;min-height:44px}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+input[type=date]{direction:ltr;text-align:left;-webkit-appearance:none;appearance:none;display:block;min-width:0}
+.acts input{flex:1 1 180px;width:auto}
+form.f{gap:12px}form.f label{font-weight:600}
+.badge{padding:2px 10px;font-weight:600;border:0;background:color-mix(in srgb,currentColor 13%,transparent)}
+.entry{border-left:4px solid var(--line)}.e-confirmed{border-left-color:var(--ok)}.e-pending{border-left-color:var(--warn)}.e-disputed{border-left-color:var(--bad)}.e-cancelled{opacity:.65}
+.big{font-size:30px;letter-spacing:-.02em}
+.av{width:38px;height:38px;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;flex:none}
+.who{display:flex;align-items:center;gap:10px}.who h1{margin:0}
+.err{background:color-mix(in srgb,var(--bad) 12%,transparent);border:1px solid var(--bad);border-radius:12px;padding:10px 12px}
+.chip{border-radius:99px}
 </style></head>
 <body><div id="app">Loading…</div>
 <script type="module">
@@ -31,14 +56,16 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signO
 import { getFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, query, where, onSnapshot, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 // ===== PASTE YOUR FIREBASE CONFIG HERE (see SETUP.md, step 5) =====
-const firebaseConfig = { apiKey: 'AIzaSyA6ABF4_Atmt2_wL1fQjvpj3DFnPgTXZnk', authDomain: 'shared-ledger-49810.firebaseapp.com', projectId: 'shared-ledger-49810', appId: '1:562177655432:web:f5d03f5dc96b30deb3153d' };
+const firebaseConfig = { apiKey: 'PASTE_HERE', authDomain: 'PASTE_HERE', projectId: 'PASTE_HERE', appId: 'PASTE_HERE' };
 // ===================================================================
 
 const root = document.getElementById('app');
 const h = (t, a, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a || {})) { if (x === 'class') e.className = v; else if (x.startsWith('on')) e.addEventListener(x.slice(2), v); else if (v !== false && v != null) e.setAttribute(x, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
-let auth, db, me, ledgers = {}, entries = {}, subs = {}, names = {}, unsub = null;
-const ui = { open: null, filter: 'all', form: false, disputing: null, hits: [], err: '', note: '' };
-const fmt = n => (n / 10000).toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+let auth, db, me, ledgers = {}, entries = {}, subs = {}, names = {}, places = {}, unsub = null, unsubP = null;
+const ui = { open: null, filter: 'all', form: false, disputing: null, editing: null, busy: false, payerSel: null, hits: [], err: '', note: '' };
+const fmt = n => (n / 10000).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
+const avatar = t => h('span', { class: 'av' }, (t || '?').trim()[0].toUpperCase());
+const pkey = t => t.normalize('NFKD').replace(/[\u0300-\u036f\u064B-\u065F]/g, '').toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 80);
 const nm = id => id === me ? 'You' : (names[id] || 'Someone');
 const otherOf = l => l.members.find(x => x !== me);
 const balText = n => n === 0 ? 'Settled' : n > 0 ? 'owes you EGP ' + fmt(n) : 'you owe EGP ' + fmt(-n);
@@ -68,8 +95,14 @@ const find = h('input', { type: 'email', placeholder: 'Their Google email addres
 const f = {
   payer: h('select'), type: h('select', {}, ...['expense', 'loan', 'settlement'].map(v => h('option', { value: v }, v[0].toUpperCase() + v.slice(1)))),
   amount: h('input', { type: 'number', step: '0.0001', min: '0', inputmode: 'decimal', placeholder: '0.0000' }),
-  date: h('input', { type: 'date' }), desc: h('input', { type: 'text', placeholder: 'What was it for?' })
+  date: h('input', { type: 'date' }), desc: h('input', { type: 'text', placeholder: 'What was it for?' }),
+  place: h('input', { type: 'text', placeholder: 'e.g. Amazon, Carrefour', list: 'placeList', autocomplete: 'off', maxlength: '80', oninput: () => updHint() })
 };
+const placeList = h('datalist', { id: 'placeList' }); document.body.append(placeList);
+const placeHint = h('div', { class: 'mute' });
+function updHint() { const t = f.place.value.trim(), k = pkey(t); placeHint.textContent = !t ? '' : places[k] ? 'Existing place: ' + places[k].name : 'New place, it will be added for everyone'; }
+function resetForm() { f.amount.value = ''; f.desc.value = ''; f.place.value = ''; f.type.value = 'expense'; f.date.value = today(); placeHint.textContent = ''; }
+function openEdit(e) { ui.editing = e.id; ui.form = true; ui.payerSel = e.payerId; f.type.value = e.type; f.amount.value = e.amount / 10000; f.date.value = e.date; f.desc.value = e.description || ''; f.place.value = e.place || ''; ui.err = ''; updHint(); render(); }
 const reason = h('input', { type: 'text', placeholder: 'Reason for the dispute' });
 
 async function runFind() {
@@ -87,59 +120,70 @@ async function startLedger(otherId) {
   const members = [me, otherId].sort(), id = members.join('_');
   try { if (!ledgers[id]) await setDoc(doc(db, 'ledgers', id), { members, createdAt: Date.now() }); ui.open = id; find.value = ''; ui.hits = []; ui.err = ''; render(); } catch (e) { fail(e); }
 }
-async function addEntry(l) {
+async function saveEntry(l) {
+  if (ui.busy) return;
   const amt = Math.round(parseFloat(f.amount.value) * 10000);
   if (!(amt > 0)) { ui.err = 'Enter an amount greater than zero.'; return render(); }
-  const now = Date.now();
+  const now = Date.now(), pn = f.place.value.trim().replace(/\s+/g, ' '), pk = pkey(pn);
+  ui.busy = true; ui.err = ''; render();
   try {
-    await addDoc(collection(db, 'ledgers', l.id, 'entries'), {
-      date: f.date.value || today(), payerId: f.payer.value, amount: amt, currency: 'EGP', type: f.type.value,
-      description: f.desc.value.trim(), createdBy: me, createdAt: now, status: 'pending', history: [{ by: me, action: 'created', at: now }]
-    });
-    f.amount.value = ''; f.desc.value = ''; ui.form = false; ui.err = ''; render();
-  } catch (e) { fail(e); }
+    let place = '';
+    if (pk) {
+      place = places[pk] ? places[pk].name : pn;
+      if (!places[pk]) { try { await setDoc(doc(db, 'places', pk), { name: pn, key: pk, createdBy: me, createdAt: now }); } catch (e) { const s = await getDoc(doc(db, 'places', pk)); if (s.exists()) place = s.data().name; } }
+    }
+    const base = { date: f.date.value || today(), payerId: f.payer.value, amount: amt, type: f.type.value, description: f.desc.value.trim() };
+    if (ui.editing) await updateDoc(doc(db, 'ledgers', l.id, 'entries', ui.editing), { ...base, place, placeKey: pk, status: 'pending', history: arrayUnion({ by: me, action: 'edited and resubmitted', at: now }) });
+    else await addDoc(collection(db, 'ledgers', l.id, 'entries'), { ...base, ...(pk ? { place, placeKey: pk } : {}), currency: 'EGP', createdBy: me, createdAt: now, status: 'pending', history: [{ by: me, action: 'created', at: now }] });
+    ui.form = false; ui.editing = null; resetForm();
+  } catch (e) { ui.err = 'Something went wrong: ' + ((e && e.message) || 'please try again.'); }
+  finally { ui.busy = false; render(); }
 }
 async function act(l, e, status, action, extra) {
-  try {
-    await updateDoc(doc(db, 'ledgers', l.id, 'entries', e.id), { status, ...extra, history: arrayUnion({ by: me, action, at: Date.now() }) });
-    ui.disputing = null; reason.value = ''; ui.err = '';
-  } catch (x) { fail(x); }
+  if (ui.busy) return;
+  ui.busy = true; ui.disputing = null; reason.value = ''; ui.err = ''; render();
+  try { await updateDoc(doc(db, 'ledgers', l.id, 'entries', e.id), { status, ...extra, history: arrayUnion({ by: me, action, at: Date.now() }) }); }
+  catch (x) { ui.err = 'Something went wrong: ' + ((x && x.message) || 'please try again.'); }
+  finally { ui.busy = false; render(); }
 }
 
 function entryCard(l, e) {
   const mine = e.createdBy === me, acts = [];
   if (e.status === 'pending' && !mine) {
-    acts.push(h('button', { class: 'sm pri', onclick: () => act(l, e, 'confirmed', 'confirmed', { respondedBy: me, respondedAt: Date.now() }) }, 'Confirm'));
-    acts.push(h('button', { class: 'sm', onclick: () => { ui.disputing = e.id; render(); } }, 'Dispute'));
+    acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'confirmed', { respondedBy: me, respondedAt: Date.now() }) }, 'Confirm'));
+    acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => { ui.disputing = e.id; render(); } }, 'Dispute'));
   }
-  if (e.status === 'disputed' && mine) acts.push(h('button', { class: 'sm', onclick: () => act(l, e, 'pending', 'resubmitted', {}) }, 'Resubmit'));
-  if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm', onclick: () => act(l, e, 'cancelled', 'cancelled', {}) }, 'Cancel entry'));
-  return h('div', { class: 'card' },
+  if (e.status === 'disputed' && mine) acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => openEdit(e) }, 'Edit & resubmit'));
+  if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => act(l, e, 'cancelled', 'cancelled', {}) }, 'Cancel entry'));
+  return h('div', { class: 'card entry e-' + e.status },
     h('div', { class: 'row' }, h('strong', {}, e.description || e.type[0].toUpperCase() + e.type.slice(1)), h('strong', {}, 'EGP ' + fmt(e.amount))),
-    h('div', { class: 'mute' }, e.date + ' · ' + e.type + ' · paid by ' + nm(e.payerId) + ' · recorded by ' + nm(e.createdBy)),
+    h('div', { class: 'mute' }, e.date + ' · ' + e.type + (e.place ? ' · at ' + e.place : '') + ' · paid by ' + nm(e.payerId) + ' · recorded by ' + nm(e.createdBy)),
     h('div', { style: 'margin-top:6px' }, h('span', { class: 'badge s-' + e.status }, e.status)),
     e.status === 'disputed' && e.disputeReason ? h('div', { class: 'mute' }, 'Reason: ' + e.disputeReason) : null,
     ui.disputing === e.id
-      ? h('div', { class: 'acts' }, reason, h('button', { class: 'sm pri', onclick: () => { const r = reason.value.trim(); if (!r) { ui.err = 'Please give a reason.'; return render(); } act(l, e, 'disputed', 'disputed', { respondedBy: me, respondedAt: Date.now(), disputeReason: r }); } }, 'Send'), h('button', { class: 'sm', onclick: () => { ui.disputing = null; render(); } }, 'Back'))
+      ? h('div', { class: 'acts' }, reason, h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => { const r = reason.value.trim(); if (!r) { ui.err = 'Please give a reason.'; return render(); } act(l, e, 'disputed', 'disputed', { respondedBy: me, respondedAt: Date.now(), disputeReason: r }); } }, 'Send'), h('button', { class: 'sm', onclick: () => { ui.disputing = null; render(); } }, 'Back'))
       : (acts.length ? h('div', { class: 'acts' }, acts) : null));
 }
 
 function ledgerView(l) {
   const oid = otherOf(l), b = bal(l.id);
   const list = (entries[l.id] || []).filter(e => ui.filter === 'all' || e.status === ui.filter).sort((a, c) => (c.date || '').localeCompare(a.date || '') || c.createdAt - a.createdAt);
+  const pv = ui.payerSel || f.payer.value; ui.payerSel = null;
   f.payer.replaceChildren(h('option', { value: me }, 'You paid'), h('option', { value: oid }, nm(oid) + ' paid'));
+  if ([...f.payer.options].some(o => o.value === pv)) f.payer.value = pv;
   if (!f.date.value) f.date.value = today();
-  const form = h('form', { class: 'card f', onsubmit: ev => { ev.preventDefault(); addEntry(l); } },
+  const form = h('form', { class: 'card f', onsubmit: ev => { ev.preventDefault(); saveEntry(l); } },
+    h('strong', {}, ui.editing ? 'Edit and resubmit' : 'New entry'),
     h('label', {}, 'Who paid', f.payer), h('label', {}, 'Type', f.type), h('label', {}, 'Amount (EGP)', f.amount),
-    h('label', {}, 'Date', f.date), h('label', {}, 'Description', f.desc),
-    h('div', { class: 'acts' }, h('button', { class: 'pri', type: 'submit' }, 'Save entry'), h('button', { type: 'button', onclick: () => { ui.form = false; render(); } }, 'Close')));
+    h('label', {}, 'Date', f.date), h('label', {}, 'Description', f.desc), h('label', {}, 'Place (optional)', f.place, placeHint),
+    h('div', { class: 'acts' }, h('button', { class: 'pri', type: 'submit', disabled: ui.busy }, ui.editing ? 'Save & resubmit' : 'Save entry'), h('button', { type: 'button', onclick: () => { ui.form = false; ui.editing = null; resetForm(); render(); } }, 'Close')));
   return [
-    h('button', { class: 'sm', onclick: () => { ui.open = null; ui.filter = 'all'; render(); } }, '← All ledgers'),
-    h('h1', {}, nm(oid)),
+    h('button', { class: 'sm', onclick: () => { ui.open = null; ui.filter = 'all'; ui.form = false; ui.editing = null; render(); } }, '← All ledgers'),
+    h('div', { class: 'who' }, avatar(nm(oid)), h('h1', {}, nm(oid))),
     h('div', { class: 'card' }, h('div', { class: 'mute' }, 'Net balance (confirmed entries)'), h('div', { class: 'big' }, balText(b.net)),
       b.pc ? h('div', { class: 'pend' }, 'Pending, not yet counted: ' + (b.pend === 0 ? 'nets to zero' : balText(b.pend)) + ' (' + b.pc + ' ' + (b.pc === 1 ? 'entry' : 'entries') + ')') : null),
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
-    ui.form ? form : h('button', { class: 'pri', onclick: () => { ui.form = true; ui.err = ''; render(); } }, 'Add entry'),
+    ui.form ? form : h('button', { class: 'pri', onclick: () => { ui.editing = null; resetForm(); ui.form = true; ui.err = ''; render(); } }, 'Add entry'),
     h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelled'].map(s => h('button', { class: 'chip sm' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; render(); } }, s[0].toUpperCase() + s.slice(1)))),
     list.length ? list.map(e => entryCard(l, e)) : h('div', { class: 'mute' }, entries[l.id] ? 'No entries here yet.' : 'Loading entries…')
   ];
@@ -153,7 +197,7 @@ function home() {
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
     h('h2', {}, 'Your ledgers'),
     ls.length ? ls.map(l => { const b = bal(l.id); return h('div', { class: 'card click', onclick: () => { ui.open = l.id; ui.err = ''; render(); } },
-      h('div', { class: 'row' }, h('strong', {}, nm(otherOf(l))), b.pc ? h('span', { class: 'badge s-pending' }, b.pc + ' pending') : null), h('div', {}, balText(b.net))); })
+      h('div', { class: 'row' }, h('span', { class: 'who' }, avatar(nm(otherOf(l))), h('strong', {}, nm(otherOf(l)))), b.pc ? h('span', { class: 'badge s-pending' }, b.pc + ' pending') : null), h('div', {}, balText(b.net))); })
       : h('div', { class: 'mute' }, 'No ledgers yet. Find a person below to start one.'),
     h('h2', {}, 'Start a ledger with someone'),
     h('div', { class: 'acts' }, find, h('button', { class: 'pri', onclick: runFind }, 'Find')),
@@ -175,7 +219,7 @@ function start() {
   if (firebaseConfig.apiKey === 'PASTE_HERE') { ui.note = 'Setup needed: paste your Firebase config into index.html (see SETUP.md).'; return render(); }
   const app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
   onAuthStateChanged(auth, async u => {
-    if (unsub) { unsub(); unsub = null; }
+    if (unsub) { unsub(); unsub = null; } if (unsubP) { unsubP(); unsubP = null; }
     Object.values(subs).forEach(s => s()); subs = {}; ledgers = {}; entries = {}; ui.open = null;
     if (!u) { me = null; return render(); }
     me = u.uid; names[me] = u.displayName || 'You';
@@ -184,6 +228,7 @@ function start() {
       ledgers = {}; s.docs.forEach(d => { ledgers[d.id] = { id: d.id, ...d.data() }; watch(d.id); });
       loadNames(Object.values(ledgers).flatMap(l => l.members)); render();
     }, fail);
+    unsubP = onSnapshot(collection(db, 'places'), s => { places = {}; s.docs.forEach(d => { places[d.id] = d.data(); }); placeList.replaceChildren(...Object.values(places).map(x => h('option', { value: x.name }))); updHint(); }, () => {});
     render();
   });
   render();
