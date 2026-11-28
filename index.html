@@ -42,18 +42,19 @@ input[type=date]{direction:ltr;text-align:left;-webkit-appearance:none;appearanc
 .acts input{flex:1 1 180px;width:auto}
 form.f{gap:12px}form.f label{font-weight:600}
 .badge{padding:2px 10px;font-weight:600;border:0;background:color-mix(in srgb,currentColor 13%,transparent)}
-.entry{border-left:4px solid var(--line)}.e-confirmed{border-left-color:var(--ok)}.e-pending{border-left-color:var(--warn)}.e-disputed{border-left-color:var(--bad)}.e-cancelled{opacity:.65}
+.entry{border-inline-start:4px solid var(--line)}.e-confirmed{border-inline-start-color:var(--ok)}.e-pending{border-inline-start-color:var(--warn)}.e-disputed{border-inline-start-color:var(--bad)}.e-cancelled{opacity:.65}
 .big{font-size:30px;letter-spacing:-.02em}
 .av{width:38px;height:38px;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-weight:700;flex:none}
 .who{display:flex;align-items:center;gap:10px}.who h1{margin:0}
 .err{background:color-mix(in srgb,var(--bad) 12%,transparent);border:1px solid var(--bad);border-radius:12px;padding:10px 12px}
 .chip{border-radius:99px}
+.fgrid{display:grid;gap:8px;margin:10px 0}details summary{cursor:pointer;font-weight:600}details label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
 </style></head>
 <body><div id="app">Loading…</div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, query, where, onSnapshot, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, doc, setDoc, getDoc, getDocs, updateDoc, addDoc, query, where, onSnapshot, arrayUnion, deleteDoc, deleteField } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 // ===== PASTE YOUR FIREBASE CONFIG HERE (see SETUP.md, step 5) =====
 const firebaseConfig = { apiKey: 'AIzaSyA6ABF4_Atmt2_wL1fQjvpj3DFnPgTXZnk', authDomain: 'shared-ledger-49810.firebaseapp.com', projectId: 'shared-ledger-49810', appId: '1:562177655432:web:f5d03f5dc96b30deb3153d' };
@@ -61,7 +62,7 @@ const firebaseConfig = { apiKey: 'AIzaSyA6ABF4_Atmt2_wL1fQjvpj3DFnPgTXZnk', auth
 
 const root = document.getElementById('app');
 const h = (t, a, ...k) => { const e = document.createElement(t); for (const [x, v] of Object.entries(a || {})) { if (x === 'class') e.className = v; else if (x.startsWith('on')) e.addEventListener(x.slice(2), v); else if (v !== false && v != null) e.setAttribute(x, v); } for (const c of k.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; };
-let auth, db, me, ledgers = {}, entries = {}, subs = {}, names = {}, places = {}, unsub = null, unsubP = null;
+let auth, db, me, ledgers = {}, entries = {}, subs = {}, names = {}, places = {}, unsub = null, unsubP = null, unsubU = null;
 const ui = { open: null, filter: 'all', form: false, disputing: null, editing: null, busy: false, payerSel: null, hits: [], err: '', note: '' };
 const fmt = n => (n / 10000).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 4 });
 const avatar = t => h('span', { class: 'av' }, (t || '?').trim()[0].toUpperCase());
@@ -71,14 +72,120 @@ const otherOf = l => l.members.find(x => x !== me);
 const balText = n => n === 0 ? 'Settled' : n > 0 ? 'owes you EGP ' + fmt(n) : 'you owe EGP ' + fmt(-n);
 const fail = e => { ui.err = 'Something went wrong: ' + ((e && e.message) || 'please try again.'); render(); };
 const today = () => new Date().toISOString().slice(0, 10);
+const lang = localStorage.getItem('lang') === 'ar' ? 'ar' : 'en';
+if (lang === 'ar') { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'ar'; }
+const AR = {
+  'Shared Ledger': 'دفتر الحسابات المشتركة', 'Sign out': 'تسجيل الخروج', 'Sign in with Google': 'تسجيل الدخول بحساب Google', 'Sign in to see your ledgers.': 'سجّل الدخول لعرض دفاترك.',
+  'One ledger per pair of people. Entries count once the other person confirms them.': 'لكل شخصين دفتر واحد. تُحتسب العمليات بعد أن يؤكدها الطرف الآخر.',
+  'Your ledgers': 'دفاترك', 'No ledgers yet. Find a person below to start one.': 'لا توجد دفاتر بعد. اختر شخصًا بالأسفل لتبدأ دفترًا.', 'Start a ledger with someone': 'ابدأ دفترًا مع شخص',
+  'Select a person…': 'اختر شخصًا…', 'Search people by name or email': 'ابحث عن شخص بالاسم أو البريد', 'Start or open ledger': 'ابدأ الدفتر أو افتحه', 'Select a person first.': 'اختر شخصًا أولًا.',
+  'Your data': 'بياناتك', 'Export to Excel': 'تصدير إلى Excel', 'Download backup (JSON)': 'تنزيل نسخة احتياطية (JSON)', 'Settled': 'متصفّي', 'nets to zero': 'يساوي صفرًا',
+  '← All ledgers': '← كل الدفاتر', 'Net balance (confirmed entries)': 'الرصيد الصافي (العمليات المؤكدة)', 'Add entry': 'إضافة عملية', 'New entry': 'عملية جديدة', 'Edit and resubmit': 'تعديل وإعادة إرسال',
+  'Who paid': 'من دفع', 'Type': 'النوع', 'Amount (EGP)': 'المبلغ (ج.م)', 'Date': 'التاريخ', 'Description': 'الوصف', 'Place (optional)': 'المكان (اختياري)', 'You paid': 'أنت دفعت',
+  'Save entry': 'حفظ العملية', 'Save & resubmit': 'حفظ وإعادة إرسال', 'Close': 'إغلاق', 'Expense': 'مصروف', 'Loan': 'سلفة', 'Settlement': 'سداد',
+  'All': 'الكل', 'Pending': 'معلّقة', 'Confirmed': 'مؤكدة', 'Disputed': 'متعارض عليها', 'Cancelled': 'ملغاة', 'pending': 'معلّقة', 'confirmed': 'مؤكدة', 'disputed': 'متعارض عليها', 'cancelled': 'ملغاة',
+  'No entries here yet.': 'لا توجد عمليات هنا بعد.', 'Loading entries…': 'جارٍ تحميل العمليات…', 'Confirm': 'تأكيد', 'Dispute': 'اعتراض', 'Edit & resubmit': 'تعديل وإعادة إرسال', 'Cancel entry': 'إلغاء العملية',
+  'Send': 'إرسال', 'Edit': 'تعديل', 'Edit entry': 'تعديل العملية', 'Save changes': 'حفظ التعديلات', 'Back': 'رجوع', 'Request cancellation': 'طلب إلغاء', 'Withdraw request': 'سحب الطلب', 'Approve': 'موافقة', 'Reject': 'رفض', 'Filters': 'الفلاتر', 'Any type': 'أي نوع',
+  'Paid by anyone': 'دفعه أي شخص', 'Paid by you': 'دفعته أنت', 'From': 'من', 'To': 'إلى', 'Clear filters': 'مسح الفلاتر', 'Reason for the dispute': 'سبب الاعتراض', 'What was it for?': 'ما سبب العملية؟',
+  'e.g. Amazon, Carrefour': 'مثال: أمازون، كارفور', 'Min amount': 'أقل مبلغ', 'Max amount': 'أعلى مبلغ', 'Search description or place': 'ابحث في الوصف أو المكان',
+  'Enter an amount greater than zero.': 'أدخل مبلغًا أكبر من صفر.', 'Please give a reason.': 'من فضلك اكتب السبب.', 'You': 'أنت', 'Someone': 'شخص ما', 'New place, it will be added for everyone': 'مكان جديد، سيُضاف للجميع'
+};
+const RX = [
+  [/^owes you EGP (.+)$/, m => 'مدين لك بـ ' + m[1] + ' ج.م'], [/^you owe EGP (.+)$/, m => 'عليك ' + m[1] + ' ج.م'], [/^EGP (.+)$/, m => m[1] + ' ج.م'],
+  [/^(\d+) pending$/, m => m[1] + ' معلّقة'], [/^(\d+) disputed$/, m => m[1] + ' متعارض عليها'], [/^Pending, not yet counted: (.+) \((\d+) (?:entry|entries)\)$/, m => 'معلّقة وغير محتسبة: ' + trs(m[1]) + ' (' + m[2] + ' عملية)'],
+  [/^Reason: (.+)$/, m => 'السبب: ' + m[1]], [/^Existing place: (.+)$/, m => 'مكان موجود: ' + m[1]], [/^Something went wrong: (.+)$/, m => 'حدث خطأ: ' + m[1]],
+  [/^Cancellation requested by (.+)$/, m => 'طلب الإلغاء من ' + trs(m[1])], [/^Paid by (.+)$/, m => 'دفعه ' + m[1]],
+  [/^(.*?) · (expense|loan|settlement)(?: · at (.+?))? · paid by (.+?) · recorded by (.+)$/, m => m[1] + ' · ' + AR[m[2][0].toUpperCase() + m[2].slice(1)] + (m[3] ? ' · في ' + m[3] : '') + ' · دفع: ' + trs(m[4]) + ' · سجّلها: ' + trs(m[5])]
+];
+function trs(s) {
+  const k = s.trim(); if (!k) return s;
+  if (AR[k]) return s.replace(k, () => AR[k]);
+  for (const [r, fn] of RX) { const m = k.match(r); if (m) return s.replace(k, () => fn(m)); }
+  return s;
+}
+function translate(el) {
+  if (lang !== 'ar') return;
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) {
+    const m = n.parentNode.tagName === 'OPTION' && n.nodeValue.trim().match(/^(.+) paid$/);
+    const v = m && !AR[n.nodeValue.trim()] ? trs(m[1]) + ' دفع' : trs(n.nodeValue);
+    if (v !== n.nodeValue) n.nodeValue = v;
+  }
+  el.querySelectorAll('[placeholder]').forEach(i => { const p = i.dataset.ph || i.getAttribute('placeholder'); i.dataset.ph = p; i.setAttribute('placeholder', trs(p)); });
+}
+const langBtn = h('button', { class: 'sm', onclick: () => { localStorage.setItem('lang', lang === 'ar' ? 'en' : 'ar'); location.reload(); } }, lang === 'ar' ? 'English' : 'العربية');
+
+// Filters
+const lf = () => fillList();
+const fl = {
+  type: h('select', { onchange: lf }, ...['', 'expense', 'loan', 'settlement'].map(v => h('option', { value: v }, v ? v[0].toUpperCase() + v.slice(1) : 'Any type'))), payer: h('select', { onchange: lf }),
+  from: h('input', { type: 'date', onchange: lf }), to: h('input', { type: 'date', onchange: lf }),
+  min: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Min amount', oninput: lf }), max: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Max amount', oninput: lf }),
+  q: h('input', { type: 'search', placeholder: 'Search description or place', oninput: lf })
+};
+const fpanel = h('details', { class: 'card' }, h('summary', {}, 'Filters'),
+  h('div', { class: 'fgrid' }, fl.type, fl.payer, h('label', {}, 'From', fl.from), h('label', {}, 'To', fl.to), fl.min, fl.max, fl.q),
+  h('button', { class: 'sm', type: 'button', onclick: () => { Object.values(fl).forEach(x => { x.value = ''; }); fillList(); } }, 'Clear filters'));
+const listBox = h('div');
+function fillList() {
+  const l = ledgers[ui.open]; if (!l) return;
+  const mn = parseFloat(fl.min.value), mx = parseFloat(fl.max.value), q = fl.q.value.trim().toLowerCase();
+  listBox.replaceChildren(...(list.length ? list.map(e => entryCard(l, e)) : [h('div', { class: 'mute' }, entries[l.id] ? 'No entries here yet.' : 'Loading entries…')]));
+  translate(listBox);
+}
+
+// People picker: search box plus dropdown of every signed-up user
+let usersAll = [], snapped = {};
+const uq = h('input', { type: 'search', placeholder: 'Search people by name or email', oninput: () => fillPick() });
+const pick = h('select');
+function fillPick() {
+  const q = uq.value.trim().toLowerCase(), pv = pick.value;
+  const us = usersAll.filter(u => u.id !== me && (!q || ((u.name || '') + ' ' + (u.email || '')).toLowerCase().includes(q)));
+  pick.replaceChildren(h('option', { value: '' }, 'Select a person…'), ...us.map(u => h('option', { value: u.id }, (u.name || 'Someone') + ' — ' + (u.email || ''))));
+  if (us.some(u => u.id === pv)) pick.value = pv; else if (q && us.length === 1) pick.value = us[0].id;
+  translate(pick);
+}
+
+// Daily snapshot: the first person to open each day saves a copy of the ledger; copies older than 30 days are removed
+async function snap(id, list) {
+  try {
+    const k = today(), ref = doc(db, 'ledgers', id, 'snapshots', k);
+    if ((await getDoc(ref)).exists()) return;
+    await setDoc(ref, { date: k, ts: Date.now(), by: me, entries: list });
+    const old = await getDocs(collection(db, 'ledgers', id, 'snapshots')), lim = Date.now() - 30 * 864e5;
+    await Promise.all(old.docs.filter(d => d.data().ts < lim).map(d => deleteDoc(d.ref)));
+  } catch (e) {}
+}
+
+// Exports
+function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
+function exportJson() {
+  const data = { exportedAt: new Date().toISOString(), user: me, ledgers: Object.values(ledgers).map(l => ({ id: l.id, members: l.members.map(m => ({ id: m, name: nm(m) })), entries: entries[l.id] || [] })), places: Object.values(places) };
+  download('shared-ledger-backup-' + today() + '.json', new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+}
+async function exportXlsx() {
+  if (!window.XLSX) await new Promise((ok, no) => { document.head.append(h('script', { src: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', onload: ok, onerror: no })); });
+  const ar = lang === 'ar', tv = x => ar ? (AR[x[0].toUpperCase() + x.slice(1)] || x) : x, sv = x => ar ? (AR[x] || x) : x;
+  const H = ar ? { cols: ['التاريخ', 'النوع', 'الوصف', 'المكان', 'دفع', 'سجّلها', 'المبلغ (ج.م)', 'الحالة'], sum: 'الملخص', led: 'الدفتر', net: 'الرصيد الصافي', pend: 'معلّق' }
+    : { cols: ['Date', 'Type', 'Description', 'Place', 'Paid by', 'Recorded by', 'Amount (EGP)', 'Status'], sum: 'Summary', led: 'Ledger', net: 'Net balance', pend: 'Pending' };
+  const wb = XLSX.utils.book_new(), used = {}, sum = [[H.led, H.net, H.pend]];
+  for (const l of Object.values(ledgers)) {
+    const o = nm(otherOf(l)); let k0 = o.replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 26) || 'Ledger', k = k0, i = 1; while (used[k]) k = k0 + ' ' + (++i); used[k] = 1;
+    const rows = [H.cols, ...(entries[l.id] || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(e => [e.date, tv(e.type), e.description || '', e.place || '', nm(e.payerId), nm(e.createdBy), e.amount / 10000, sv(e.status)])];
+    const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = [12, 12, 30, 18, 18, 18, 14, 12].map(wch => ({ wch })); XLSX.utils.book_append_sheet(wb, ws, k);
+    const b = bal(l.id); sum.push([o, b.net / 10000, b.pend / 10000]);
+  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sum), H.sum); XLSX.writeFile(wb, 'shared-ledger-' + today() + '.xlsx');
+}
+
 
 function bal(id) {
-  let net = 0, pend = 0, pc = 0;
+  let net = 0, pend = 0, pc = 0, dc = 0;
   for (const e of entries[id] || []) {
     const s = e.payerId === me ? 1 : -1;
-    if (e.status === 'confirmed') net += s * e.amount; else if (e.status === 'pending') { pend += s * e.amount; pc++; }
+    if (e.status === 'confirmed') net += s * e.amount; else if (e.status === 'pending') { pend += s * e.amount; pc++; } else if (e.status === 'disputed') dc++;
   }
-  return { net, pend, pc };
+  return { net, pend, pc, dc };
 }
 async function loadNames(ids) {
   const need = ids.filter(i => i && i !== me && !names[i]);
@@ -87,7 +194,7 @@ async function loadNames(ids) {
 }
 function watch(id) {
   if (subs[id]) return;
-  subs[id] = onSnapshot(collection(db, 'ledgers', id, 'entries'), s => { entries[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); render(); }, fail);
+  subs[id] = onSnapshot(collection(db, 'ledgers', id, 'entries'), s => { entries[id] = s.docs.map(d => ({ id: d.id, ...d.data() })); if (!snapped[id]) { snapped[id] = 1; snap(id, entries[id]); } render(); }, fail);
 }
 
 // Persistent inputs, so live updates never wipe what someone is typing
@@ -102,7 +209,7 @@ const placeList = h('datalist', { id: 'placeList' }); document.body.append(place
 const placeHint = h('div', { class: 'mute' });
 function updHint() { const t = f.place.value.trim(), k = pkey(t); placeHint.textContent = !t ? '' : places[k] ? 'Existing place: ' + places[k].name : 'New place, it will be added for everyone'; }
 function resetForm() { f.amount.value = ''; f.desc.value = ''; f.place.value = ''; f.type.value = 'expense'; f.date.value = today(); placeHint.textContent = ''; }
-function openEdit(e) { ui.editing = e.id; ui.form = true; ui.payerSel = e.payerId; f.type.value = e.type; f.amount.value = e.amount / 10000; f.date.value = e.date; f.desc.value = e.description || ''; f.place.value = e.place || ''; ui.err = ''; updHint(); render(); }
+function openEdit(e) { ui.editing = e.id; ui.editStatus = e.status; ui.form = true; ui.payerSel = e.payerId; f.type.value = e.type; f.amount.value = e.amount / 10000; f.date.value = e.date; f.desc.value = e.description || ''; f.place.value = e.place || ''; ui.err = ''; updHint(); render(); }
 const reason = h('input', { type: 'text', placeholder: 'Reason for the dispute' });
 
 async function runFind() {
@@ -133,7 +240,7 @@ async function saveEntry(l) {
       if (!places[pk]) { try { await setDoc(doc(db, 'places', pk), { name: pn, key: pk, createdBy: me, createdAt: now }); } catch (e) { const s = await getDoc(doc(db, 'places', pk)); if (s.exists()) place = s.data().name; } }
     }
     const base = { date: f.date.value || today(), payerId: f.payer.value, amount: amt, type: f.type.value, description: f.desc.value.trim() };
-    if (ui.editing) await updateDoc(doc(db, 'ledgers', l.id, 'entries', ui.editing), { ...base, place, placeKey: pk, status: 'pending', history: arrayUnion({ by: me, action: 'edited and resubmitted', at: now }) });
+    if (ui.editing) await updateDoc(doc(db, 'ledgers', l.id, 'entries', ui.editing), { ...base, place, placeKey: pk, status: 'pending', history: arrayUnion({ by: me, action: ui.editStatus === 'disputed' ? 'edited and resubmitted' : 'edited', at: now }) });
     else await addDoc(collection(db, 'ledgers', l.id, 'entries'), { ...base, ...(pk ? { place, placeKey: pk } : {}), currency: 'EGP', createdBy: me, createdAt: now, status: 'pending', history: [{ by: me, action: 'created', at: now }] });
     ui.form = false; ui.editing = null; resetForm();
   } catch (e) { ui.err = 'Something went wrong: ' + ((e && e.message) || 'please try again.'); }
@@ -153,13 +260,19 @@ function entryCard(l, e) {
     acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'confirmed', { respondedBy: me, respondedAt: Date.now() }) }, 'Confirm'));
     acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => { ui.disputing = e.id; render(); } }, 'Dispute'));
   }
-  if (e.status === 'disputed' && mine) acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => openEdit(e) }, 'Edit & resubmit'));
+  if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm' + (e.status === 'disputed' ? ' pri' : ''), disabled: ui.busy, onclick: () => openEdit(e) }, e.status === 'disputed' ? 'Edit & resubmit' : 'Edit'));
   if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => act(l, e, 'cancelled', 'cancelled', {}) }, 'Cancel entry'));
+  if (e.status === 'confirmed') {
+    if (!e.cancelRequestBy) acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'cancel requested', { cancelRequestBy: me }) }, 'Request cancellation'));
+    else if (e.cancelRequestBy === me) acts.push(h('button', { class: 'sm', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'cancel request withdrawn', { cancelRequestBy: deleteField() }) }, 'Withdraw request'));
+    else acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => act(l, e, 'cancelled', 'cancellation approved', {}) }, 'Approve'), h('button', { class: 'sm', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'cancel request rejected', { cancelRequestBy: deleteField() }) }, 'Reject'));
+  }
   return h('div', { class: 'card entry e-' + e.status },
     h('div', { class: 'row' }, h('strong', {}, e.description || e.type[0].toUpperCase() + e.type.slice(1)), h('strong', {}, 'EGP ' + fmt(e.amount))),
     h('div', { class: 'mute' }, e.date + ' · ' + e.type + (e.place ? ' · at ' + e.place : '') + ' · paid by ' + nm(e.payerId) + ' · recorded by ' + nm(e.createdBy)),
     h('div', { style: 'margin-top:6px' }, h('span', { class: 'badge s-' + e.status }, e.status)),
     e.status === 'disputed' && e.disputeReason ? h('div', { class: 'mute' }, 'Reason: ' + e.disputeReason) : null,
+    e.status === 'confirmed' && e.cancelRequestBy ? h('div', { class: 'mute' }, 'Cancellation requested by ' + nm(e.cancelRequestBy)) : null,
     ui.disputing === e.id
       ? h('div', { class: 'acts' }, reason, h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => { const r = reason.value.trim(); if (!r) { ui.err = 'Please give a reason.'; return render(); } act(l, e, 'disputed', 'disputed', { respondedBy: me, respondedAt: Date.now(), disputeReason: r }); } }, 'Send'), h('button', { class: 'sm', onclick: () => { ui.disputing = null; render(); } }, 'Back'))
       : (acts.length ? h('div', { class: 'acts' }, acts) : null));
@@ -171,12 +284,15 @@ function ledgerView(l) {
   const pv = ui.payerSel || f.payer.value; ui.payerSel = null;
   f.payer.replaceChildren(h('option', { value: me }, 'You paid'), h('option', { value: oid }, nm(oid) + ' paid'));
   if ([...f.payer.options].some(o => o.value === pv)) f.payer.value = pv;
+  const fv = fl.payer.value; fl.payer.replaceChildren(h('option', { value: '' }, 'Paid by anyone'), h('option', { value: me }, 'Paid by you'), h('option', { value: oid }, 'Paid by ' + nm(oid)));
+  fl.payer.value = [...fl.payer.options].some(o => o.value === fv) ? fv : '';
+  fillList(l);
   if (!f.date.value) f.date.value = today();
   const form = h('form', { class: 'card f', onsubmit: ev => { ev.preventDefault(); saveEntry(l); } },
-    h('strong', {}, ui.editing ? 'Edit and resubmit' : 'New entry'),
+    h('strong', {}, ui.editing ? (ui.editStatus === 'disputed' ? 'Edit and resubmit' : 'Edit entry') : 'New entry'),
     h('label', {}, 'Who paid', f.payer), h('label', {}, 'Type', f.type), h('label', {}, 'Amount (EGP)', f.amount),
     h('label', {}, 'Date', f.date), h('label', {}, 'Description', f.desc), h('label', {}, 'Place (optional)', f.place, placeHint),
-    h('div', { class: 'acts' }, h('button', { class: 'pri', type: 'submit', disabled: ui.busy }, ui.editing ? 'Save & resubmit' : 'Save entry'), h('button', { type: 'button', onclick: () => { ui.form = false; ui.editing = null; resetForm(); render(); } }, 'Close')));
+    h('div', { class: 'acts' }, h('button', { class: 'pri', type: 'submit', disabled: ui.busy }, ui.editing ? (ui.editStatus === 'disputed' ? 'Save & resubmit' : 'Save changes') : 'Save entry'), h('button', { type: 'button', onclick: () => { ui.form = false; ui.editing = null; resetForm(); render(); } }, 'Close')));
   return [
     h('button', { class: 'sm', onclick: () => { ui.open = null; ui.filter = 'all'; ui.form = false; ui.editing = null; render(); } }, '← All ledgers'),
     h('div', { class: 'who' }, avatar(nm(oid)), h('h1', {}, nm(oid))),
@@ -185,7 +301,7 @@ function ledgerView(l) {
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
     ui.form ? form : h('button', { class: 'pri', onclick: () => { ui.editing = null; resetForm(); ui.form = true; ui.err = ''; render(); } }, 'Add entry'),
     h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelled'].map(s => h('button', { class: 'chip sm' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; render(); } }, s[0].toUpperCase() + s.slice(1)))),
-    list.length ? list.map(e => entryCard(l, e)) : h('div', { class: 'mute' }, entries[l.id] ? 'No entries here yet.' : 'Loading entries…')
+    fpanel, listBox
   ];
 }
 
@@ -197,11 +313,13 @@ function home() {
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
     h('h2', {}, 'Your ledgers'),
     ls.length ? ls.map(l => { const b = bal(l.id); return h('div', { class: 'card click', onclick: () => { ui.open = l.id; ui.err = ''; render(); } },
-      h('div', { class: 'row' }, h('span', { class: 'who' }, avatar(nm(otherOf(l))), h('strong', {}, nm(otherOf(l)))), b.pc ? h('span', { class: 'badge s-pending' }, b.pc + ' pending') : null), h('div', {}, balText(b.net))); })
+      h('div', { class: 'row' }, h('span', { class: 'who' }, avatar(nm(otherOf(l))), h('strong', {}, nm(otherOf(l)))), h('span', { class: 'acts', style: 'margin:0;justify-content:flex-end' }, b.pc ? h('span', { class: 'badge s-pending' }, b.pc + ' pending') : null, b.dc ? h('span', { class: 'badge s-disputed' }, b.dc + ' disputed') : null)), h('div', {}, balText(b.net))); })
       : h('div', { class: 'mute' }, 'No ledgers yet. Find a person below to start one.'),
     h('h2', {}, 'Start a ledger with someone'),
-    h('div', { class: 'acts' }, find, h('button', { class: 'pri', onclick: runFind }, 'Find')),
-    ui.hits.map(p => h('div', { class: 'card row click', onclick: () => startLedger(p.id) }, h('span', {}, p.name || 'Someone'), h('span', { class: 'mute' }, ledgers[[me, p.id].sort().join('_')] ? 'Open' : 'Start')))
+    uq, pick,
+    h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => { if (pick.value) startLedger(pick.value); else { ui.err = 'Select a person first.'; render(); } } }, 'Start or open ledger')),
+    h('h2', {}, 'Your data'),
+    h('div', { class: 'acts' }, h('button', { onclick: () => exportXlsx().catch(fail) }, 'Export to Excel'), h('button', { onclick: exportJson }, 'Download backup (JSON)'))
   ];
 }
 
@@ -212,14 +330,15 @@ function render() {
   else if (!me) body = [h('h1', {}, 'Shared Ledger'), h('div', { class: 'mute' }, 'Sign in to see your ledgers.'), ui.err ? h('div', { class: 'err' }, ui.err) : null,
     h('p', {}, h('button', { class: 'pri', onclick: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail) }, 'Sign in with Google'))];
   else body = l ? ledgerView(l) : home();
-  root.replaceChildren(...body.flat().filter(Boolean));
+  root.replaceChildren(h('div', { style: 'text-align:end;margin-bottom:6px' }, langBtn), ...body.flat().filter(Boolean));
+  translate(root);
 }
 
 function start() {
   if (firebaseConfig.apiKey === 'PASTE_HERE') { ui.note = 'Setup needed: paste your Firebase config into index.html (see SETUP.md).'; return render(); }
   const app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
   onAuthStateChanged(auth, async u => {
-    if (unsub) { unsub(); unsub = null; } if (unsubP) { unsubP(); unsubP = null; }
+    if (unsub) { unsub(); unsub = null; } if (unsubP) { unsubP(); unsubP = null; } if (unsubU) { unsubU(); unsubU = null; } snapped = {};
     Object.values(subs).forEach(s => s()); subs = {}; ledgers = {}; entries = {}; ui.open = null;
     if (!u) { me = null; return render(); }
     me = u.uid; names[me] = u.displayName || 'You';
@@ -229,6 +348,7 @@ function start() {
       loadNames(Object.values(ledgers).flatMap(l => l.members)); render();
     }, fail);
     unsubP = onSnapshot(collection(db, 'places'), s => { places = {}; s.docs.forEach(d => { places[d.id] = d.data(); }); placeList.replaceChildren(...Object.values(places).map(x => h('option', { value: x.name }))); updHint(); }, () => {});
+    unsubU = onSnapshot(collection(db, 'users'), s => { usersAll = s.docs.map(d => ({ id: d.id, ...d.data() })); usersAll.forEach(u => { if (u.id !== me) names[u.id] = u.name || 'Someone'; }); fillPick(); render(); }, () => {});
     render();
   });
   render();
