@@ -58,14 +58,14 @@ input[type=date]{direction:ltr;text-align:left;-webkit-appearance:none;appearanc
 .who{display:flex;align-items:center;gap:11px;min-width:0}
 .err{color:var(--bad);background:var(--soft-red);border:1px solid color-mix(in srgb,var(--bad) 30%,var(--line));border-radius:13px;padding:12px 14px;margin:14px 0;font-size:13px}
 .badge{font-size:11px;line-height:1.7;border:0;border-radius:99px;padding:3px 10px;font-weight:750;white-space:nowrap;background:color-mix(in srgb,currentColor 11%,transparent)}
-.s-confirmed{color:var(--ok)}.s-pending{color:var(--warn);border:1px dashed color-mix(in srgb,var(--warn) 38%,transparent);background:var(--soft-warn)}.s-disputed{color:var(--bad);background:var(--soft-red)}.s-cancelled{color:var(--mute);text-decoration:line-through}
+.s-confirmed{color:var(--ok)}.s-pending{color:var(--warn);border:1px dashed color-mix(in srgb,var(--warn) 38%,transparent);background:var(--soft-warn)}.s-disputed{color:var(--bad);background:var(--soft-red)}.s-cancelled{color:var(--mute);text-decoration:line-through}.s-cancelreq{color:var(--acc2);background:color-mix(in srgb,var(--acc2) 12%,transparent);border:1px dashed color-mix(in srgb,var(--acc2) 40%,transparent)}
 .pend{color:var(--warn);font-size:12px;margin-top:10px;padding:9px 12px;border:1px dashed color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:12px;background:var(--soft-warn);font-style:normal}
 /* Dashboard */
 .dashboard{display:grid;gap:24px}
 .page-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
 .page-intro .intro-copy{display:grid;gap:7px}
 .page-intro .mute{font-size:14px;max-width:560px}
-.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .stat-card{display:flex;align-items:center;gap:14px;padding:18px 20px;min-height:102px}
 .stat-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--acc);font-size:18px;font-weight:800;flex:none}
 .stat-value{font-size:25px;line-height:1.15;font-weight:820;letter-spacing:-.04em}
@@ -206,7 +206,7 @@ input[type=date]{direction:ltr;text-align:left;-webkit-appearance:none;appearanc
  .page-content{padding-top:22px}
  h1{font-size:25px}
  .page-intro{align-items:flex-start;flex-direction:column}
- .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .stat-card{display:block;padding:13px 12px;min-height:0}
  .stat-icon{width:32px;height:32px;border-radius:11px;font-size:14px;margin-bottom:9px}
  .stat-value{font-size:21px}.stat-label{font-size:10px;line-height:1.3}
@@ -247,7 +247,6 @@ input[type=date]{direction:ltr;text-align:left;-webkit-appearance:none;appearanc
 @media(max-width:390px){
  .brand-sub{display:none}
  .stat-grid{grid-template-columns:1fr 1fr}
- .stat-card:last-child{grid-column:1/-1}
  .fgrid{grid-template-columns:1fr}
  .entry-main{flex-direction:column}
  .entry-amount{text-align:left;padding-inline-start:40px}
@@ -299,13 +298,13 @@ const AR = {
   'e.g. Amazon, Carrefour': 'مثال: أمازون، كارفور', 'Min amount': 'أقل مبلغ', 'Max amount': 'أعلى مبلغ', 'Search description or place': 'ابحث في الوصف أو المكان',
   'Enter an amount greater than zero.': 'أدخل مبلغًا أكبر من صفر.', 'Please give a reason.': 'من فضلك اكتب السبب.', 'You': 'أنت', 'Someone': 'شخص ما', 'New place, it will be added for everyone': 'مكان جديد، سيُضاف للجميع',
   'A clearer way to share expenses': 'طريقة أوضح لمشاركة المصروفات', 'Your shared finances': 'حساباتك المشتركة', 'Track balances and keep every shared transaction in one place.': 'تابع الأرصدة واحتفظ بكل العمليات المشتركة في مكان واحد.',
-  'Active ledgers': 'الدفاتر النشطة', 'Pending entries': 'عمليات معلّقة', 'Disputed entries': 'عمليات متنازع عليها', 'Create or find a ledger': 'أنشئ دفترًا أو ابحث عنه', 'Search people': 'ابحث عن أشخاص', 'Quick actions': 'إجراءات سريعة', 'Download your data': 'تنزيل بياناتك', 'Net balance': 'الرصيد الصافي', 'Shared ledger with': 'دفتر مشترك مع', 'Recent activity': 'النشاط الأخير', 'Transactions': 'العمليات', 'No transactions match these filters.': 'لا توجد عمليات تطابق عوامل التصفية.', 'No records yet': 'لا توجد سجلات بعد', 'Your shared ledgers will appear here.': 'ستظهر دفاترك المشتركة هنا.', 'Open ledger': 'فتح الدفتر', 'Search by name or email': 'ابحث بالاسم أو البريد الإلكتروني', 'Start ledger': 'ابدأ دفترًا', 'Confirmed balance': 'الرصيد المؤكد', 'Entries awaiting confirmation': 'عمليات بانتظار التأكيد', 'Disputed items': 'عمليات عليها اعتراض', 'Filter transactions': 'تصفية العمليات', 'Clear all': 'مسح الكل', 'Cancel': 'إلغاء', 'Save entry': 'حفظ العملية', 'Account': 'الحساب',
+  'Active ledgers': 'الدفاتر النشطة', 'Cancellation requests': 'طلبات الإلغاء', 'Pending entries': 'عمليات معلّقة', 'Disputed entries': 'عمليات متنازع عليها', 'Create or find a ledger': 'أنشئ دفترًا أو ابحث عنه', 'Search people': 'ابحث عن أشخاص', 'Quick actions': 'إجراءات سريعة', 'Download your data': 'تنزيل بياناتك', 'Net balance': 'الرصيد الصافي', 'Shared ledger with': 'دفتر مشترك مع', 'Recent activity': 'النشاط الأخير', 'Transactions': 'العمليات', 'No transactions match these filters.': 'لا توجد عمليات تطابق عوامل التصفية.', 'No records yet': 'لا توجد سجلات بعد', 'Your shared ledgers will appear here.': 'ستظهر دفاترك المشتركة هنا.', 'Open ledger': 'فتح الدفتر', 'Search by name or email': 'ابحث بالاسم أو البريد الإلكتروني', 'Start ledger': 'ابدأ دفترًا', 'Confirmed balance': 'الرصيد المؤكد', 'Entries awaiting confirmation': 'عمليات بانتظار التأكيد', 'Disputed items': 'عمليات عليها اعتراض', 'Filter transactions': 'تصفية العمليات', 'Clear all': 'مسح الكل', 'Cancel': 'إلغاء', 'Save entry': 'حفظ العملية', 'Account': 'الحساب',
   'Keep a copy of your shared records.': 'احتفظ بنسخة من سجلاتك المشتركة.', 'Net balance · confirmed entries': 'الرصيد الصافي · العمليات المؤكدة', 'Shared ledger · balances update when entries are confirmed': 'دفتر مشترك · يتم تحديث الأرصدة بعد تأكيد العمليات', 'Review, confirm, or manage shared transactions': 'راجع العمليات المشتركة وأكّدها أو أدرها', 'Search for someone who has signed in to Shared Ledger.': 'ابحث عن شخص سجّل الدخول إلى دفتر الحسابات المشتركة.', 'One shared space for each person': 'مساحة مشتركة مستقلة لكل شخص', 'Confirmed net balance': 'صافي الرصيد المؤكد', 'Up to date': 'محدّث', 'Shared': 'مشترك', 'All settled up': 'تمت التسوية بالكامل', 'They owe you': 'هو مدين لك', 'You owe them': 'أنت مدين له', 'Pending net': 'صافي العمليات المعلّقة', 'No entries awaiting confirmation': 'لا توجد عمليات بانتظار التأكيد', 'Keep shared expenses and settlements up to date.': 'حافظ على تحديث المصروفات والتسويات المشتركة.', 'total': 'الإجمالي', 'Resubmission': 'إعادة الإرسال', 'Pending confirmation': 'بانتظار التأكيد', 'Search people': 'ابحث عن أشخاص', 'Download your data': 'تنزيل بياناتك', 'Showing': 'عرض', 'of': 'من', 'records per page': 'سجل في الصفحة', 'All': 'الكل', 'Previous': 'السابق', 'Next': 'التالي',
   '↓  Export to Excel': '↓  تصدير إلى Excel', '↓  Download backup (JSON)': '↓  تنزيل نسخة احتياطية (JSON)', 'No entries match these filters.': 'لا توجد عمليات تطابق عوامل التصفية.'
 };
 const RX = [
   [/^owes you EGP (.+)$/, m => 'مدين لك بـ ' + m[1] + ' ج.م'], [/^you owe EGP (.+)$/, m => 'عليك ' + m[1] + ' ج.م'], [/^EGP (.+)$/, m => m[1] + ' ج.م'],
-  [/^(\d+) pending$/, m => m[1] + ' معلّقة'], [/^(\d+) disputed$/, m => m[1] + ' متعارض عليها'], [/^(\d+) total$/, m => m[1] + ' إجمالي'], [/^Pending, not yet counted: (.+) \((\d+) (?:entry|entries)\)$/, m => 'معلّقة وغير محتسبة: ' + trs(m[1]) + ' (' + m[2] + ' عملية)'],
+  [/^(\d+) pending$/, m => m[1] + ' معلّقة'], [/^(\d+) disputed$/, m => m[1] + ' متعارض عليها'], [/^(\d+) total$/, m => m[1] + ' إجمالي'], [/^(\d+) cancellation requests?$/, m => m[1] + ' طلب إلغاء'], [/^Pending, not yet counted: (.+) \((\d+) (?:entry|entries)\)$/, m => 'معلّقة وغير محتسبة: ' + trs(m[1]) + ' (' + m[2] + ' عملية)'],
   [/^Reason: (.+)$/, m => 'السبب: ' + m[1]], [/^Existing place: (.+)$/, m => 'مكان موجود: ' + m[1]], [/^Something went wrong: (.+)$/, m => 'حدث خطأ: ' + m[1]],
   [/^Cancellation requested by (.+)$/, m => 'طلب الإلغاء من ' + trs(m[1])], [/^Paid by (.+)$/, m => 'دفعه ' + m[1]],
   [/^(.*?) · (expense|loan|settlement)(?: · at (.+?))? · paid by (.+?) · recorded by (.+)$/, m => m[1] + ' · ' + AR[m[2][0].toUpperCase() + m[2].slice(1)] + (m[3] ? ' · في ' + m[3] : '') + ' · دفع: ' + trs(m[4]) + ' · سجّلها: ' + trs(m[5])]
@@ -357,7 +356,7 @@ const paginationBars = [makePaginationBar(), makePaginationBar()];
 function fillList() {
   const l = ledgers[ui.open]; if (!l) return;
   const mn = parseFloat(fl.min.value), mx = parseFloat(fl.max.value), q = fl.q.value.trim().toLowerCase();
-  const list = (entries[l.id] || []).filter(e => (ui.filter === 'all' || e.status === ui.filter) && (!fl.type.value || e.type === fl.type.value) && (!fl.payer.value || e.payerId === fl.payer.value)
+  const list = (entries[l.id] || []).filter(e => (ui.filter === 'all' || (ui.filter === 'cancelreq' ? (e.status === 'confirmed' && !!e.cancelRequestBy) : e.status === ui.filter)) && (!fl.type.value || e.type === fl.type.value) && (!fl.payer.value || e.payerId === fl.payer.value)
     && (!fl.from.value || e.date >= fl.from.value) && (!fl.to.value || e.date <= fl.to.value) && (isNaN(mn) || e.amount >= mn * 10000) && (isNaN(mx) || e.amount <= mx * 10000)
     && (!q || ((e.description || '') + ' ' + (e.place || '')).toLowerCase().includes(q))).sort((a, c) => (c.date || '').localeCompare(a.date || '') || c.createdAt - a.createdAt);
   const total = list.length;
@@ -425,12 +424,12 @@ async function exportXlsx() {
 
 
 function bal(id) {
-  let net = 0, pend = 0, pc = 0, dc = 0;
+  let net = 0, pend = 0, pc = 0, dc = 0, cc = 0;
   for (const e of entries[id] || []) {
     const s = e.payerId === me ? 1 : -1;
-    if (e.status === 'confirmed') net += s * e.amount; else if (e.status === 'pending') { pend += s * e.amount; pc++; } else if (e.status === 'disputed') dc++;
+    if (e.status === 'confirmed') { net += s * e.amount; if (e.cancelRequestBy) cc++; } else if (e.status === 'pending') { pend += s * e.amount; pc++; } else if (e.status === 'disputed') dc++;
   }
-  return { net, pend, pc, dc };
+  return { net, pend, pc, dc, cc };
 }
 async function loadNames(ids) {
   const need = ids.filter(i => i && i !== me && !names[i]);
@@ -580,18 +579,19 @@ function ledgerView(l) {
     h('section', { class: 'activity-section' },
       h('div', { class: 'activity-heading' }, h('div', {}, h('h2', {}, 'Recent activity'), h('div', { class: 'mute' }, 'Review, confirm, or manage shared transactions')),
         h('span', { class: 'mute' }, (entries[l.id] || []).length + ' total')),
-      h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelled'].map(s => h('button', { class: 'chip' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; ui.page = 1; render(); } }, s[0].toUpperCase() + s.slice(1)))),
+      h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelreq', 'cancelled'].map(s => h('button', { class: 'chip' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; ui.page = 1; render(); } }, s === 'cancelreq' ? 'Cancellation requests' : s[0].toUpperCase() + s.slice(1)))),
       fpanel, paginationBars[0].element, listBox, paginationBars[1].element));
 }
 function home() {
   const ls = Object.values(ledgers).sort((a, c) => nm(otherOf(a)).localeCompare(nm(otherOf(c))));
-  let pending = 0, disputed = 0;
-  ls.forEach(l => { const b = bal(l.id); pending += b.pc; disputed += b.dc; });
+  let pending = 0, disputed = 0, cancelReq = 0;
+  ls.forEach(l => { const b = bal(l.id); pending += b.pc; disputed += b.dc; cancelReq += b.cc; });
   const ledgerCards = ls.length ? h('div', { class: 'ledger-grid' }, ...ls.map(l => {
     const b = bal(l.id), person = nm(otherOf(l)), openIt = () => { ui.open = l.id; ui.err = ''; render(); };
     const indicators = [];
     if (b.pc) indicators.push(h('span', { class: 'badge s-pending' }, b.pc + ' pending'));
     if (b.dc) indicators.push(h('span', { class: 'badge s-disputed' }, b.dc + ' disputed'));
+    if (b.cc) indicators.push(h('span', { class: 'badge s-cancelreq' }, b.cc + (b.cc === 1 ? ' cancellation request' : ' cancellation requests')));
     if (!indicators.length) indicators.push(h('span', { class: 'badge s-confirmed' }, 'Up to date'));
     return h('div', { class: 'ledger-card', role: 'button', tabindex: '0', onclick: openIt, onkeydown: ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openIt(); } } },
       h('div', { class: 'ledger-card-top' }, h('div', { class: 'ledger-person' }, avatar(person), h('span', { class: 'ledger-person-name' }, person)), h('span', { class: 'open-arrow', 'aria-hidden': 'true' }, '↗')),
@@ -603,7 +603,8 @@ function home() {
     h('div', { class: 'stat-grid' },
       h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '▤'), h('div', {}, h('div', { class: 'stat-value' }, String(ls.length)), h('div', { class: 'stat-label' }, 'Active ledgers'))),
       h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '◷'), h('div', {}, h('div', { class: 'stat-value' }, String(pending)), h('div', { class: 'stat-label' }, 'Pending entries'))),
-      h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '!'), h('div', {}, h('div', { class: 'stat-value' }, String(disputed)), h('div', { class: 'stat-label' }, 'Disputed entries')))),
+      h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '!'), h('div', {}, h('div', { class: 'stat-value' }, String(disputed)), h('div', { class: 'stat-label' }, 'Disputed entries'))),
+      h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '⊘'), h('div', {}, h('div', { class: 'stat-value' }, String(cancelReq)), h('div', { class: 'stat-label' }, 'Cancellation requests')))),
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
     h('div', { class: 'dashboard-columns' },
       h('section', {}, h('div', { class: 'section-head' }, h('div', {}, h('h2', {}, 'Your ledgers'), h('div', { class: 'mute' }, 'One shared space for each person'))), ledgerCards),
