@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Shared Ledger</title>
+<meta name="theme-color" content="#5548d9"><meta name="description" content="A simple shared ledger for tracking balances and transactions."><title>Shared Ledger</title>
 <style>
 :root{color-scheme:light dark;--bg:#faf9f6;--card:#fff;--ink:#1f2328;--mute:#6b7280;--line:#e5e2db;--acc:#1d6fd8;--ok:#1a7f4b;--bad:#c0392b;--warn:#b7791f;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root{--bg:#16181c;--card:#20242a;--ink:#e8eaed;--mute:#9aa3ad;--line:#333a42;--acc:#6aa8ff;--ok:#4cc38a;--bad:#ff7b6b;--warn:#e0b04a}}
@@ -49,6 +49,229 @@ form.f{gap:12px}form.f label{font-weight:600}
 .err{background:color-mix(in srgb,var(--bad) 12%,transparent);border:1px solid var(--bad);border-radius:12px;padding:10px 12px}
 .chip{border-radius:99px}
 .fgrid{display:grid;gap:8px;margin:10px 0}details summary{cursor:pointer;font-weight:600}details label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+
+/* ===== Shared Ledger UI refresh ===== */
+:root{
+  color-scheme:light dark;
+  --bg:#f5f6fb;--card:#fff;--ink:#202333;--mute:#73798b;--line:#e8eaf2;
+  --acc:#5548d9;--acc2:#8275ef;--ok:#16845b;--bad:#c94e57;--warn:#b87922;
+  --soft:#f0efff;--soft-green:#eaf7f0;--soft-warn:#fff5e6;--soft-red:#fff0f1;
+  --sh:0 2px 7px rgba(27,31,59,.035),0 14px 38px rgba(27,31,59,.055);
+  --r:20px;
+}
+@media(prefers-color-scheme:dark){
+ :root{--bg:#10121a;--card:#191c27;--ink:#eef0fa;--mute:#a2a8bb;--line:#2a2e3d;
+ --acc:#9b91ff;--acc2:#776bea;--ok:#55cf9a;--bad:#ff8189;--warn:#edb65d;
+ --soft:#292641;--soft-green:#1d352e;--soft-warn:#3b3020;--soft-red:#3a2429;
+ --sh:0 2px 8px rgba(0,0,0,.2),0 18px 42px rgba(0,0,0,.22)}
+}
+*{box-sizing:border-box}
+html{min-height:100%;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+#app{max-width:none;margin:0 auto;padding:0;min-height:100vh}
+.app-shell{max-width:1240px;margin:0 auto;padding:26px 34px 56px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 0 26px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:linear-gradient(145deg,var(--acc),var(--acc2));color:#fff;font-size:14px;font-weight:850;letter-spacing:-.06em;box-shadow:0 7px 18px color-mix(in srgb,var(--acc) 28%,transparent)}
+.brand-name{font-size:17px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
+.brand-sub{font-size:12px;color:var(--mute);margin-top:3px}
+.top-actions{display:flex;align-items:center;gap:9px}
+.top-actions button{white-space:nowrap}
+.page-content{padding-top:30px}
+h1{font-size:29px;line-height:1.2;letter-spacing:-.045em;margin:0;font-weight:800}
+h2{font-size:17px;line-height:1.3;margin:0;font-weight:750;letter-spacing:-.02em}
+h3{font-size:14px;margin:0;font-weight:750}
+p{margin:0}
+.mute{color:var(--mute);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:var(--sh);margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:100%}
+button{cursor:pointer;padding:10px 15px;font-weight:650;transition:transform .15s ease,background .15s ease,border-color .15s ease,box-shadow .15s ease}
+button:hover:not(:disabled){border-color:color-mix(in srgb,var(--acc) 42%,var(--line));}
+button:active:not(:disabled){transform:scale(.98)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 35%,transparent);outline-offset:2px}
+button.pri{background:linear-gradient(135deg,var(--acc),var(--acc2));border:0;color:#fff;box-shadow:0 7px 16px color-mix(in srgb,var(--acc) 24%,transparent)}
+button.pri:hover:not(:disabled){box-shadow:0 9px 20px color-mix(in srgb,var(--acc) 32%,transparent);filter:brightness(1.04)}
+button.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 38%,var(--line));background:transparent}
+button:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+button.sm{padding:7px 11px;font-size:12px;border-radius:10px}
+.top-actions .sm{background:transparent}
+input,select{width:100%;padding:12px 13px;min-height:46px;border-radius:12px;background:var(--card)}
+input::placeholder{color:color-mix(in srgb,var(--mute) 78%,transparent)}
+input[type=date]{direction:ltr;text-align:left;-webkit-appearance:none;appearance:none;display:block;min-width:0}
+.acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.big{font-size:34px;line-height:1.15;font-weight:820;letter-spacing:-.045em;margin:4px 0}
+.av{width:42px;height:42px;border-radius:15px;display:inline-grid;place-items:center;background:linear-gradient(140deg,var(--acc),var(--acc2));color:#fff;font-weight:800;font-size:15px;flex:none;box-shadow:0 5px 12px color-mix(in srgb,var(--acc) 20%,transparent)}
+.who{display:flex;align-items:center;gap:11px;min-width:0}
+.err{color:var(--bad);background:var(--soft-red);border:1px solid color-mix(in srgb,var(--bad) 30%,var(--line));border-radius:13px;padding:12px 14px;margin:14px 0;font-size:13px}
+.badge{font-size:11px;line-height:1.7;border:0;border-radius:99px;padding:3px 10px;font-weight:750;white-space:nowrap;background:color-mix(in srgb,currentColor 11%,transparent)}
+.s-confirmed{color:var(--ok)}.s-pending{color:var(--warn);border:1px dashed color-mix(in srgb,var(--warn) 38%,transparent);background:var(--soft-warn)}.s-disputed{color:var(--bad);background:var(--soft-red)}.s-cancelled{color:var(--mute);text-decoration:line-through}
+.pend{color:var(--warn);font-size:12px;margin-top:10px;padding:9px 12px;border:1px dashed color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:12px;background:var(--soft-warn);font-style:normal}
+/* Dashboard */
+.dashboard{display:grid;gap:24px}
+.page-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
+.page-intro .intro-copy{display:grid;gap:7px}
+.page-intro .mute{font-size:14px;max-width:560px}
+.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.stat-card{display:flex;align-items:center;gap:14px;padding:18px 20px;min-height:102px}
+.stat-icon{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--acc);font-size:18px;font-weight:800;flex:none}
+.stat-value{font-size:25px;line-height:1.15;font-weight:820;letter-spacing:-.04em}
+.stat-label{font-size:12px;color:var(--mute);margin-top:4px;font-weight:600}
+.dashboard-columns{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,.85fr);gap:18px;align-items:start}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.ledger-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ledger-card{display:flex;flex-direction:column;align-items:stretch;gap:20px;text-align:left;width:100%;min-width:0;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);color:var(--ink)}
+.ledger-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(27,31,59,.09);border-color:color-mix(in srgb,var(--acc) 40%,var(--line))}
+.ledger-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ledger-person{display:flex;align-items:center;gap:10px;min-width:0}
+.ledger-person-name{font-weight:760;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ledger-balance-label{color:var(--mute);font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.055em}
+.ledger-balance{font-size:19px;font-weight:800;letter-spacing:-.025em;margin-top:3px}
+.ledger-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:13px;border-top:1px solid var(--line)}
+.ledger-indicators{display:flex;gap:6px;flex-wrap:wrap}
+.open-arrow{color:var(--acc);font-size:18px;font-weight:800}
+.side-stack{display:grid;gap:14px}
+.people-card{display:grid;gap:13px}
+.people-card .card-copy{display:grid;gap:5px}
+.people-card label{font-size:12px;font-weight:700;color:var(--mute)}
+.people-card .acts{margin-top:0}
+.data-card{display:grid;gap:12px}
+.data-actions{display:grid;grid-template-columns:1fr;gap:8px}
+.data-actions button{width:100%;text-align:left;background:transparent}
+.empty-state{padding:34px 20px;text-align:center;border:1px dashed var(--line);border-radius:17px;background:color-mix(in srgb,var(--card) 70%,var(--bg))}
+.empty-icon{margin:0 auto 12px;width:48px;height:48px;border-radius:16px;background:var(--soft);display:grid;place-items:center;color:var(--acc);font-size:22px;font-weight:800}
+.empty-state strong{display:block;margin-bottom:5px}
+.empty-state .mute{max-width:360px;margin:0 auto}
+/* Ledger detail */
+.ledger-page{display:grid;gap:20px}
+.back-button{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;padding:6px 4px;color:var(--mute);box-shadow:none;font-size:13px}
+.back-button:hover{color:var(--acc)}
+.ledger-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.ledger-heading-copy{display:flex;align-items:center;gap:13px;min-width:0}
+.ledger-heading-copy h1{font-size:27px;overflow-wrap:anywhere}
+.ledger-heading-copy .mute{margin-top:4px}
+.balance-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.65fr);gap:24px;align-items:center;padding:24px 26px;background:linear-gradient(120deg,color-mix(in srgb,var(--acc) 9%,var(--card)),var(--card) 65%);border-color:color-mix(in srgb,var(--acc) 18%,var(--line))}
+.balance-kicker{font-size:11px;color:var(--mute);font-weight:800;text-transform:uppercase;letter-spacing:.09em}
+.balance-status{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-size:12px;font-weight:750;margin-top:8px}
+.balance-status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.balance-side{border-inline-start:1px solid var(--line);padding-inline-start:24px;display:grid;gap:9px}
+.balance-meta-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--mute)}
+.balance-meta-row strong{color:var(--ink);font-weight:750}
+.ledger-actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.activity-section{display:grid;gap:12px}
+.activity-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.activity-heading .mute{font-size:12px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:0}
+.chip{border-radius:99px;padding:8px 13px;font-size:12px;background:transparent;border:1px solid var(--line);color:var(--mute)}
+.chip.on{background:var(--soft);border-color:color-mix(in srgb,var(--acc) 28%,var(--line));color:var(--acc)}
+.filter-card{padding:15px 18px}
+.filter-card summary{cursor:pointer;font-size:13px;font-weight:750;list-style:none;display:flex;align-items:center;justify-content:space-between}
+.filter-card summary::-webkit-details-marker{display:none}
+.filter-card summary::after{content:"＋";color:var(--acc);font-size:17px}
+.filter-card[open] summary::after{content:"−"}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0 10px}
+.fgrid>*{min-width:0}
+.fgrid label{display:grid;gap:5px;color:var(--mute);font-size:11px;font-weight:700}
+.fgrid input,.fgrid select{min-height:40px;padding:9px 10px;font-size:12px}
+.transaction-list{display:grid;gap:10px}
+.entry{position:relative;display:grid;gap:11px;padding:17px 18px 16px 20px;border-inline-start:4px solid var(--line);border-radius:16px}
+.e-confirmed{border-inline-start-color:var(--ok)}.e-pending{border-inline-start-color:var(--warn)}.e-disputed{border-inline-start-color:var(--bad)}.e-cancelled{opacity:.68}
+.entry-main{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.entry-title-wrap{display:flex;align-items:flex-start;gap:11px;min-width:0}
+.entry-type-icon{width:37px;height:37px;display:grid;place-items:center;border-radius:12px;background:var(--soft);color:var(--acc);font-size:14px;font-weight:850;flex:none}
+.entry-title{font-size:14px;font-weight:780;overflow-wrap:anywhere}
+.entry-meta{font-size:11px;color:var(--mute);margin-top:4px;line-height:1.55}
+.entry-amount{font-size:17px;font-weight:820;letter-spacing:-.025em;white-space:nowrap;text-align:right}
+.entry-lower{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)}
+.entry-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.entry-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+.entry-actions button{padding:6px 10px;font-size:11px}
+.entry-note{font-size:12px;color:var(--mute);background:color-mix(in srgb,var(--bg) 65%,var(--card));border-radius:10px;padding:8px 10px}
+.acts input{flex:1 1 180px;width:auto;min-width:160px}
+/* Entry form */
+.entry-form{padding:22px;display:grid;gap:16px;border-color:color-mix(in srgb,var(--acc) 23%,var(--line))}
+.form-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:13px;border-bottom:1px solid var(--line)}
+.form-heading strong{font-size:16px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.entry-form label{display:grid;gap:6px;font-size:12px;color:var(--mute);font-weight:750;min-width:0}
+.entry-form label input,.entry-form label select{color:var(--ink);font-weight:500}
+.entry-form .full-field{grid-column:1/-1}
+.form-footer{display:flex;align-items:center;justify-content:flex-end;gap:9px;padding-top:4px}
+.form-footer .pri{min-width:155px}
+#placeList{display:none}
+/* Auth / setup */
+.auth-wrap{max-width:520px;margin:50px auto 0}
+.auth-card{text-align:center;padding:34px}
+.auth-card .brand-mark{margin:0 auto 18px;width:56px;height:56px;font-size:17px}
+.auth-card h1{font-size:25px}
+.auth-card .mute{margin:9px 0 20px;font-size:14px}
+.auth-card .err{margin-bottom:0}
+/* RTL refinements */
+[dir="rtl"] .entry{text-align:right}
+[dir="rtl"] .back-button{direction:rtl}
+[dir="rtl"] .entry-amount{text-align:left}
+[dir="rtl"] .ledger-card{text-align:right}
+/* Responsive */
+@media(max-width:900px){
+ .app-shell{padding:22px 22px 42px}
+ .dashboard-columns{grid-template-columns:minmax(0,1fr) minmax(250px,.75fr)}
+ .ledger-grid{grid-template-columns:1fr}
+ .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:680px){
+ .app-shell{padding:16px 15px 34px}
+ .topbar{padding-bottom:17px}
+ .brand-mark{width:39px;height:39px;border-radius:13px}
+ .brand-name{font-size:15px}.brand-sub{font-size:11px}
+ .top-actions{gap:6px}.top-actions button{padding:7px 9px;font-size:11px}
+ .page-content{padding-top:22px}
+ h1{font-size:25px}
+ .page-intro{align-items:flex-start;flex-direction:column}
+ .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .stat-card{display:block;padding:13px 12px;min-height:0}
+ .stat-icon{width:32px;height:32px;border-radius:11px;font-size:14px;margin-bottom:9px}
+ .stat-value{font-size:21px}.stat-label{font-size:10px;line-height:1.3}
+ .dashboard-columns{grid-template-columns:1fr;gap:15px}
+ .ledger-grid{grid-template-columns:1fr}
+ .ledger-card{padding:16px;gap:15px}
+ .card{padding:17px;border-radius:17px}
+ .balance-panel{grid-template-columns:1fr;gap:17px;padding:20px}
+ .balance-side{border-inline-start:0;border-top:1px solid var(--line);padding:13px 0 0}
+ .big{font-size:31px}
+ .ledger-heading{align-items:flex-start}
+ .ledger-heading-copy h1{font-size:23px}
+ .ledger-actions{align-items:stretch}
+ .ledger-actions button{width:100%}
+ .activity-heading{align-items:flex-start;flex-direction:column}
+ .filter-card{padding:14px}
+ .fgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .entry{padding:15px 13px 14px 16px;gap:10px}
+ .entry-main{gap:8px}
+ .entry-title-wrap{gap:8px}
+ .entry-type-icon{width:32px;height:32px;border-radius:10px}
+ .entry-title{font-size:13px}
+ .entry-amount{font-size:15px}
+ .entry-meta{font-size:10px}
+ .entry-lower{align-items:flex-start}
+ .entry-actions{width:100%}
+ .entry-actions button{flex:1 1 auto}
+ .form-grid{grid-template-columns:1fr;gap:12px}
+ .entry-form .full-field{grid-column:auto}
+ .form-footer{flex-direction:column-reverse;align-items:stretch}
+ .form-footer button{width:100%}
+ .auth-wrap{margin:28px auto 0}
+ .auth-card{padding:25px 18px}
+}
+@media(max-width:390px){
+ .brand-sub{display:none}
+ .stat-grid{grid-template-columns:1fr 1fr}
+ .stat-card:last-child{grid-column:1/-1}
+ .fgrid{grid-template-columns:1fr}
+ .entry-main{flex-direction:column}
+ .entry-amount{text-align:left;padding-inline-start:40px}
+ [dir="rtl"] .entry-amount{text-align:right}
+}
+
 </style></head>
 <body><div id="app">Loading…</div>
 <script type="module">
@@ -88,7 +311,10 @@ const AR = {
   'Send': 'إرسال', 'Edit': 'تعديل', 'Edit entry': 'تعديل العملية', 'Save changes': 'حفظ التعديلات', 'Back': 'رجوع', 'Request cancellation': 'طلب إلغاء', 'Withdraw request': 'سحب الطلب', 'Approve': 'موافقة', 'Reject': 'رفض', 'Filters': 'الفلاتر', 'Any type': 'أي نوع',
   'Paid by anyone': 'دفعه أي شخص', 'Paid by you': 'دفعته أنت', 'From': 'من', 'To': 'إلى', 'Clear filters': 'مسح الفلاتر', 'Reason for the dispute': 'سبب الاعتراض', 'What was it for?': 'ما سبب العملية؟',
   'e.g. Amazon, Carrefour': 'مثال: أمازون، كارفور', 'Min amount': 'أقل مبلغ', 'Max amount': 'أعلى مبلغ', 'Search description or place': 'ابحث في الوصف أو المكان',
-  'Enter an amount greater than zero.': 'أدخل مبلغًا أكبر من صفر.', 'Please give a reason.': 'من فضلك اكتب السبب.', 'You': 'أنت', 'Someone': 'شخص ما', 'New place, it will be added for everyone': 'مكان جديد، سيُضاف للجميع'
+  'Enter an amount greater than zero.': 'أدخل مبلغًا أكبر من صفر.', 'Please give a reason.': 'من فضلك اكتب السبب.', 'You': 'أنت', 'Someone': 'شخص ما', 'New place, it will be added for everyone': 'مكان جديد، سيُضاف للجميع',
+  'A clearer way to share expenses': 'طريقة أوضح لمشاركة المصروفات', 'Your shared finances': 'حساباتك المشتركة', 'Track balances and keep every shared transaction in one place.': 'تابع الأرصدة واحتفظ بكل العمليات المشتركة في مكان واحد.',
+  'Active ledgers': 'الدفاتر النشطة', 'Pending entries': 'عمليات معلّقة', 'Disputed entries': 'عمليات متنازع عليها', 'Create or find a ledger': 'أنشئ دفترًا أو ابحث عنه', 'Search people': 'ابحث عن أشخاص', 'Quick actions': 'إجراءات سريعة', 'Download your data': 'تنزيل بياناتك', 'Net balance': 'الرصيد الصافي', 'Shared ledger with': 'دفتر مشترك مع', 'Recent activity': 'النشاط الأخير', 'Transactions': 'العمليات', 'No transactions match these filters.': 'لا توجد عمليات تطابق عوامل التصفية.', 'No records yet': 'لا توجد سجلات بعد', 'Your shared ledgers will appear here.': 'ستظهر دفاترك المشتركة هنا.', 'Open ledger': 'فتح الدفتر', 'Search by name or email': 'ابحث بالاسم أو البريد الإلكتروني', 'Start ledger': 'ابدأ دفترًا', 'Confirmed balance': 'الرصيد المؤكد', 'Entries awaiting confirmation': 'عمليات بانتظار التأكيد', 'Disputed items': 'عمليات عليها اعتراض', 'Filter transactions': 'تصفية العمليات', 'Clear all': 'مسح الكل', 'Cancel': 'إلغاء', 'Save entry': 'حفظ العملية', 'Account': 'الحساب',
+  'Keep a copy of your shared records.': 'احتفظ بنسخة من سجلاتك المشتركة.', 'Net balance · confirmed entries': 'الرصيد الصافي · العمليات المؤكدة', 'Shared ledger · balances update when entries are confirmed': 'دفتر مشترك · يتم تحديث الأرصدة بعد تأكيد العمليات', 'Review, confirm, or manage shared transactions': 'راجع العمليات المشتركة وأكّدها أو أدرها', 'Search for someone who has signed in to Shared Ledger.': 'ابحث عن شخص سجّل الدخول إلى دفتر الحسابات المشتركة.', 'One shared space for each person': 'مساحة مشتركة مستقلة لكل شخص', 'Confirmed net balance': 'صافي الرصيد المؤكد', 'Up to date': 'محدّث', 'Shared': 'مشترك', 'All settled up': 'تمت التسوية بالكامل', 'They owe you': 'هو مدين لك', 'You owe them': 'أنت مدين له', 'Pending net': 'صافي العمليات المعلّقة', 'No entries awaiting confirmation': 'لا توجد عمليات بانتظار التأكيد', 'Keep shared expenses and settlements up to date.': 'حافظ على تحديث المصروفات والتسويات المشتركة.', 'total': 'الإجمالي', 'Resubmission': 'إعادة الإرسال', 'Pending confirmation': 'بانتظار التأكيد', 'Search people': 'ابحث عن أشخاص', 'Download your data': 'تنزيل بياناتك'
 };
 const RX = [
   [/^owes you EGP (.+)$/, m => 'مدين لك بـ ' + m[1] + ' ج.م'], [/^you owe EGP (.+)$/, m => 'عليك ' + m[1] + ' ج.م'], [/^EGP (.+)$/, m => m[1] + ' ج.م'],
@@ -123,10 +349,10 @@ const fl = {
   min: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Min amount', oninput: lf }), max: h('input', { type: 'number', step: 'any', min: '0', placeholder: 'Max amount', oninput: lf }),
   q: h('input', { type: 'search', placeholder: 'Search description or place', oninput: lf })
 };
-const fpanel = h('details', { class: 'card' }, h('summary', {}, 'Filters'),
+const fpanel = h('details', { class: 'card filter-card' }, h('summary', {}, 'Filters'),
   h('div', { class: 'fgrid' }, fl.type, fl.payer, h('label', {}, 'From', fl.from), h('label', {}, 'To', fl.to), fl.min, fl.max, fl.q),
   h('button', { class: 'sm', type: 'button', onclick: () => { Object.values(fl).forEach(x => { x.value = ''; }); fillList(); } }, 'Clear filters'));
-const listBox = h('div');
+const listBox = h('div', { class: 'transaction-list' });
 function fillList() {
   const l = ledgers[ui.open]; if (!l) return;
   const mn = parseFloat(fl.min.value), mx = parseFloat(fl.max.value), q = fl.q.value.trim().toLowerCase();
@@ -263,24 +489,29 @@ function entryCard(l, e) {
     acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'confirmed', { respondedBy: me, respondedAt: Date.now() }) }, 'Confirm'));
     acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => { ui.disputing = e.id; render(); } }, 'Dispute'));
   }
-  if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm' + (e.status === 'disputed' ? ' pri' : ''), disabled: ui.busy, onclick: () => openEdit(e) }, e.status === 'disputed' ? 'Edit & resubmit' : 'Edit'));
+  if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm', disabled: ui.busy, onclick: () => openEdit(e) }, e.status === 'disputed' ? 'Edit & resubmit' : 'Edit'));
   if (mine && (e.status === 'pending' || e.status === 'disputed')) acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => act(l, e, 'cancelled', 'cancelled', {}) }, 'Cancel entry'));
   if (e.status === 'confirmed') {
     if (!e.cancelRequestBy) acts.push(h('button', { class: 'sm danger', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'cancel requested', { cancelRequestBy: me }) }, 'Request cancellation'));
     else if (e.cancelRequestBy === me) acts.push(h('button', { class: 'sm', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'cancel request withdrawn', { cancelRequestBy: deleteField() }) }, 'Withdraw request'));
     else acts.push(h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => act(l, e, 'cancelled', 'cancellation approved', {}) }, 'Approve'), h('button', { class: 'sm', disabled: ui.busy, onclick: () => act(l, e, 'confirmed', 'cancel request rejected', { cancelRequestBy: deleteField() }) }, 'Reject'));
   }
-  return h('div', { class: 'card entry e-' + e.status },
-    h('div', { class: 'row' }, h('strong', {}, e.description || e.type[0].toUpperCase() + e.type.slice(1)), h('strong', {}, 'EGP ' + fmt(e.amount))),
-    h('div', { class: 'mute' }, e.date + ' · ' + e.type + (e.place ? ' · at ' + e.place : '') + ' · paid by ' + nm(e.payerId) + ' · recorded by ' + nm(e.createdBy)),
-    h('div', { style: 'margin-top:6px' }, h('span', { class: 'badge s-' + e.status }, e.status)),
-    e.status === 'disputed' && e.disputeReason ? h('div', { class: 'mute' }, 'Reason: ' + e.disputeReason) : null,
-    e.status === 'confirmed' && e.cancelRequestBy ? h('div', { class: 'mute' }, 'Cancellation requested by ' + nm(e.cancelRequestBy)) : null,
-    ui.disputing === e.id
-      ? h('div', { class: 'acts' }, reason, h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => { const r = reason.value.trim(); if (!r) { ui.err = 'Please give a reason.'; return render(); } act(l, e, 'disputed', 'disputed', { respondedBy: me, respondedAt: Date.now(), disputeReason: r }); } }, 'Send'), h('button', { class: 'sm', onclick: () => { ui.disputing = null; render(); } }, 'Back'))
-      : (acts.length ? h('div', { class: 'acts' }, acts) : null));
+  const kind = e.type === 'loan' ? 'L' : e.type === 'settlement' ? '↔' : 'E';
+  const title = e.description || e.type[0].toUpperCase() + e.type.slice(1);
+  const meta = e.date + ' · ' + e.type + (e.place ? ' · at ' + e.place : '') + ' · paid by ' + nm(e.payerId) + ' · recorded by ' + nm(e.createdBy);
+  return h('article', { class: 'card entry e-' + e.status },
+    h('div', { class: 'entry-main' },
+      h('div', { class: 'entry-title-wrap' }, h('span', { class: 'entry-type-icon', 'aria-hidden': 'true' }, kind),
+        h('div', {}, h('div', { class: 'entry-title' }, title), h('div', { class: 'entry-meta' }, meta))),
+      h('div', { class: 'entry-amount' }, 'EGP ' + fmt(e.amount))),
+    h('div', { class: 'entry-lower' },
+      h('div', { class: 'entry-state' }, h('span', { class: 'badge s-' + e.status }, e.status),
+        e.status === 'disputed' && e.disputeReason ? h('span', { class: 'entry-note' }, 'Reason: ' + e.disputeReason) : null,
+        e.status === 'confirmed' && e.cancelRequestBy ? h('span', { class: 'entry-note' }, 'Cancellation requested by ' + nm(e.cancelRequestBy)) : null),
+      ui.disputing === e.id
+        ? h('div', { class: 'entry-actions' }, reason, h('button', { class: 'sm pri', disabled: ui.busy, onclick: () => { const r = reason.value.trim(); if (!r) { ui.err = 'Please give a reason.'; return render(); } act(l, e, 'disputed', 'disputed', { respondedBy: me, respondedAt: Date.now(), disputeReason: r }); } }, 'Send'), h('button', { class: 'sm', onclick: () => { ui.disputing = null; render(); } }, 'Back'))
+        : (acts.length ? h('div', { class: 'entry-actions' }, acts) : null)));
 }
-
 function ledgerView(l) {
   const oid = otherOf(l), b = bal(l.id);
   const pv = ui.payerSel || f.payer.value; ui.payerSel = null;
@@ -290,52 +521,81 @@ function ledgerView(l) {
   fl.payer.value = [...fl.payer.options].some(o => o.value === fv) ? fv : '';
   fillList(l);
   if (!f.date.value) f.date.value = today();
-  const form = h('form', { class: 'card f', onsubmit: ev => { ev.preventDefault(); saveEntry(l); } },
-    h('strong', {}, ui.editing ? (ui.editStatus === 'disputed' ? 'Edit and resubmit' : 'Edit entry') : 'New entry'),
-    h('label', {}, 'Who paid', f.payer), h('label', {}, 'Type', f.type), h('label', {}, 'Amount (EGP)', f.amount),
-    h('label', {}, 'Date', f.date), h('label', {}, 'Description', f.desc), h('label', {}, 'Place (optional)', f.place, placeHint),
-    h('div', { class: 'acts' }, h('button', { class: 'pri', type: 'submit', disabled: ui.busy }, ui.editing ? (ui.editStatus === 'disputed' ? 'Save & resubmit' : 'Save changes') : 'Save entry'), h('button', { type: 'button', onclick: () => { ui.form = false; ui.editing = null; resetForm(); render(); } }, 'Close')));
-  return [
-    h('button', { class: 'sm', onclick: () => { ui.open = null; ui.filter = 'all'; ui.form = false; ui.editing = null; render(); } }, '← All ledgers'),
-    h('div', { class: 'who' }, avatar(nm(oid)), h('h1', {}, nm(oid))),
-    h('div', { class: 'card' }, h('div', { class: 'mute' }, 'Net balance (confirmed entries)'), h('div', { class: 'big' }, balText(b.net)),
-      b.pc ? h('div', { class: 'pend' }, 'Pending, not yet counted: ' + (b.pend === 0 ? 'nets to zero' : balText(b.pend)) + ' (' + b.pc + ' ' + (b.pc === 1 ? 'entry' : 'entries') + ')') : null),
+  const form = h('form', { class: 'card entry-form', onsubmit: ev => { ev.preventDefault(); saveEntry(l); } },
+    h('div', { class: 'form-heading' }, h('strong', {}, ui.editing ? (ui.editStatus === 'disputed' ? 'Edit and resubmit' : 'Edit entry') : 'New entry'), h('span', { class: 'badge s-pending' }, ui.editing ? 'Resubmission' : 'Pending confirmation')),
+    h('div', { class: 'form-grid' },
+      h('label', {}, 'Who paid', f.payer), h('label', {}, 'Type', f.type),
+      h('label', {}, 'Amount (EGP)', f.amount), h('label', {}, 'Date', f.date),
+      h('label', { class: 'full-field' }, 'Description', f.desc),
+      h('label', { class: 'full-field' }, 'Place (optional)', f.place, placeHint)),
+    h('div', { class: 'form-footer' }, h('button', { type: 'button', onclick: () => { ui.form = false; ui.editing = null; resetForm(); render(); } }, 'Close'),
+      h('button', { class: 'pri', type: 'submit', disabled: ui.busy }, ui.editing ? (ui.editStatus === 'disputed' ? 'Save & resubmit' : 'Save changes') : 'Save entry')));
+  const pendingSummary = b.pc ? (b.pend === 0 ? 'nets to zero' : balText(b.pend)) + ' (' + b.pc + ' ' + (b.pc === 1 ? 'entry' : 'entries') + ')' : 'No entries awaiting confirmation';
+  return h('div', { class: 'ledger-page' },
+    h('button', { class: 'back-button', onclick: () => { ui.open = null; ui.filter = 'all'; ui.form = false; ui.editing = null; render(); } }, '← All ledgers'),
+    h('div', { class: 'ledger-heading' },
+      h('div', { class: 'ledger-heading-copy' }, avatar(nm(oid)), h('div', {}, h('h1', {}, nm(oid)), h('div', { class: 'mute' }, 'Shared ledger · balances update when entries are confirmed'))),
+      h('span', { class: 'badge s-confirmed' }, 'Shared')),
+    h('section', { class: 'card balance-panel' },
+      h('div', {}, h('div', { class: 'balance-kicker' }, 'Net balance · confirmed entries'), h('div', { class: 'big' }, balText(b.net)),
+        h('div', { class: 'balance-status' }, b.net === 0 ? 'All settled up' : (b.net > 0 ? 'They owe you' : 'You owe them'))),
+      h('div', { class: 'balance-side' },
+        h('div', { class: 'balance-meta-row' }, h('span', {}, 'Pending entries'), h('strong', {}, String(b.pc))),
+        h('div', { class: 'balance-meta-row' }, h('span', {}, 'Pending net'), h('strong', {}, b.pc ? (b.pend === 0 ? 'EGP 0' : 'EGP ' + fmt(Math.abs(b.pend))) : '—')),
+        h('div', { class: 'balance-meta-row' }, h('span', {}, 'Disputed entries'), h('strong', {}, String(b.dc))))),
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
-    ui.form ? form : h('button', { class: 'pri', onclick: () => { ui.editing = null; resetForm(); ui.form = true; ui.err = ''; render(); } }, 'Add entry'),
-    h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelled'].map(s => h('button', { class: 'chip sm' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; render(); } }, s[0].toUpperCase() + s.slice(1)))),
-    fpanel, listBox
-  ];
+    ui.form ? form : h('div', { class: 'ledger-actions' }, h('div', { class: 'mute' }, 'Keep shared expenses and settlements up to date.'), h('button', { class: 'pri', onclick: () => { ui.editing = null; resetForm(); ui.form = true; ui.err = ''; render(); } }, '+ Add entry')),
+    h('section', { class: 'activity-section' },
+      h('div', { class: 'activity-heading' }, h('div', {}, h('h2', {}, 'Recent activity'), h('div', { class: 'mute' }, 'Review, confirm, or manage shared transactions')),
+        h('span', { class: 'mute' }, (entries[l.id] || []).length + ' total')),
+      h('div', { class: 'chips' }, ['all', 'pending', 'confirmed', 'disputed', 'cancelled'].map(s => h('button', { class: 'chip' + (ui.filter === s ? ' on' : ''), onclick: () => { ui.filter = s; render(); } }, s[0].toUpperCase() + s.slice(1)))),
+      fpanel, listBox));
 }
-
 function home() {
   const ls = Object.values(ledgers).sort((a, c) => nm(otherOf(a)).localeCompare(nm(otherOf(c))));
-  return [
-    h('div', { class: 'row' }, h('h1', {}, 'Shared Ledger'), h('button', { class: 'sm', onclick: () => signOut(auth) }, 'Sign out')),
-    h('div', { class: 'mute' }, 'One ledger per pair of people. Entries count once the other person confirms them.'),
+  let pending = 0, disputed = 0;
+  ls.forEach(l => { const b = bal(l.id); pending += b.pc; disputed += b.dc; });
+  const ledgerCards = ls.length ? h('div', { class: 'ledger-grid' }, ...ls.map(l => {
+    const b = bal(l.id), person = nm(otherOf(l));
+    const indicators = [];
+    if (b.pc) indicators.push(h('span', { class: 'badge s-pending' }, b.pc + ' pending'));
+    if (b.dc) indicators.push(h('span', { class: 'badge s-disputed' }, b.dc + ' disputed'));
+    if (!indicators.length) indicators.push(h('span', { class: 'badge s-confirmed' }, 'Up to date'));
+    return h('button', { class: 'ledger-card', type: 'button', onclick: () => { ui.open = l.id; ui.err = ''; render(); } },
+      h('div', { class: 'ledger-card-top' }, h('div', { class: 'ledger-person' }, avatar(person), h('span', { class: 'ledger-person-name' }, person)), h('span', { class: 'open-arrow', 'aria-hidden': 'true' }, '↗')),
+      h('div', {}, h('div', { class: 'ledger-balance-label' }, 'Confirmed net balance'), h('div', { class: 'ledger-balance' }, balText(b.net))),
+      h('div', { class: 'ledger-card-bottom' }, h('div', { class: 'ledger-indicators' }, ...indicators), h('span', { class: 'mute' }, 'Open ledger')));
+  })) : h('div', { class: 'empty-state' }, h('div', { class: 'empty-icon' }, '＋'), h('strong', {}, 'No records yet'), h('div', { class: 'mute' }, 'Your shared ledgers will appear here.'));
+  return h('div', { class: 'dashboard' },
+    h('div', { class: 'page-intro' }, h('div', { class: 'intro-copy' }, h('h1', {}, 'Your shared finances'), h('div', { class: 'mute' }, 'Track balances and keep every shared transaction in one place.'))),
+    h('div', { class: 'stat-grid' },
+      h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '▤'), h('div', {}, h('div', { class: 'stat-value' }, String(ls.length)), h('div', { class: 'stat-label' }, 'Active ledgers'))),
+      h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '◷'), h('div', {}, h('div', { class: 'stat-value' }, String(pending)), h('div', { class: 'stat-label' }, 'Pending entries'))),
+      h('div', { class: 'card stat-card' }, h('div', { class: 'stat-icon' }, '!'), h('div', {}, h('div', { class: 'stat-value' }, String(disputed)), h('div', { class: 'stat-label' }, 'Disputed entries')))),
     ui.err ? h('div', { class: 'err' }, ui.err) : null,
-    h('h2', {}, 'Your ledgers'),
-    ls.length ? ls.map(l => { const b = bal(l.id); return h('div', { class: 'card click', onclick: () => { ui.open = l.id; ui.err = ''; render(); } },
-      h('div', { class: 'row' }, h('span', { class: 'who' }, avatar(nm(otherOf(l))), h('strong', {}, nm(otherOf(l)))), h('span', { class: 'acts', style: 'margin:0;justify-content:flex-end' }, b.pc ? h('span', { class: 'badge s-pending' }, b.pc + ' pending') : null, b.dc ? h('span', { class: 'badge s-disputed' }, b.dc + ' disputed') : null)), h('div', {}, balText(b.net))); })
-      : h('div', { class: 'mute' }, 'No ledgers yet. Find a person below to start one.'),
-    h('h2', {}, 'Start a ledger with someone'),
-    uq, pick,
-    h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => { if (pick.value) startLedger(pick.value); else { ui.err = 'Select a person first.'; render(); } } }, 'Start or open ledger')),
-    h('h2', {}, 'Your data'),
-    h('div', { class: 'acts' }, h('button', { onclick: () => exportXlsx().catch(fail) }, 'Export to Excel'), h('button', { onclick: exportJson }, 'Download backup (JSON)'))
-  ];
+    h('div', { class: 'dashboard-columns' },
+      h('section', {}, h('div', { class: 'section-head' }, h('div', {}, h('h2', {}, 'Your ledgers'), h('div', { class: 'mute' }, 'One shared space for each person'))), ledgerCards),
+      h('aside', { class: 'side-stack' },
+        h('section', { class: 'card people-card' }, h('div', { class: 'card-copy' }, h('h2', {}, 'Create or find a ledger'), h('div', { class: 'mute' }, 'Search for someone who has signed in to Shared Ledger.')),
+          h('label', {}, 'Search people', uq), pick,
+          h('div', { class: 'acts' }, h('button', { class: 'pri', onclick: () => { if (pick.value) startLedger(pick.value); else { ui.err = 'Select a person first.'; render(); } } }, 'Start ledger'))),
+        h('section', { class: 'card data-card' }, h('div', { class: 'card-copy' }, h('h2', {}, 'Download your data'), h('div', { class: 'mute' }, 'Keep a copy of your shared records.')),
+          h('div', { class: 'data-actions' }, h('button', { onclick: () => exportXlsx().catch(fail) }, '↓  Export to Excel'), h('button', { onclick: exportJson }, '↓  Download backup (JSON)'))))));
 }
-
 function render() {
   const l = ui.open && ledgers[ui.open];
   let body;
-  if (!auth) body = [h('div', { class: 'card' }, ui.note)];
-  else if (!me) body = [h('h1', {}, 'Shared Ledger'), h('div', { class: 'mute' }, 'Sign in to see your ledgers.'), ui.err ? h('div', { class: 'err' }, ui.err) : null,
-    h('p', {}, h('button', { class: 'pri', onclick: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail) }, 'Sign in with Google'))];
+  if (!auth) body = h('div', { class: 'auth-wrap' }, h('section', { class: 'card auth-card' }, h('div', { class: 'brand-mark' }, 'SL'), h('h1', {}, 'Shared Ledger'), h('div', { class: 'mute' }, ui.note)));
+  else if (!me) body = h('div', { class: 'auth-wrap' }, h('section', { class: 'card auth-card' }, h('div', { class: 'brand-mark' }, 'SL'), h('h1', {}, 'Shared Ledger'), h('div', { class: 'mute' }, 'Sign in to see your ledgers.'), ui.err ? h('div', { class: 'err' }, ui.err) : null, h('button', { class: 'pri', onclick: () => signInWithPopup(auth, new GoogleAuthProvider()).catch(fail) }, 'Sign in with Google')));
   else body = l ? ledgerView(l) : home();
-  root.replaceChildren(h('div', { style: 'text-align:end;margin-bottom:6px' }, langBtn), ...body.flat().filter(Boolean));
+  const topActions = [langBtn];
+  if (me) topActions.push(h('button', { class: 'sm', onclick: () => signOut(auth) }, 'Sign out'));
+  const header = h('header', { class: 'topbar' },
+    h('div', { class: 'brand' }, h('div', { class: 'brand-mark' }, 'SL'), h('div', {}, h('div', { class: 'brand-name' }, 'Shared Ledger'), h('div', { class: 'brand-sub' }, 'A clearer way to share expenses'))),
+    h('div', { class: 'top-actions' }, topActions));
+  root.replaceChildren(h('div', { class: 'app-shell' }, header, h('main', { class: 'page-content' }, body)));
   translate(root);
 }
-
 function start() {
   if (firebaseConfig.apiKey === 'PASTE_HERE') { ui.note = 'Setup needed: paste your Firebase config into index.html (see SETUP.md).'; return render(); }
   const app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
